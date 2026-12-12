@@ -71,7 +71,25 @@ public final class MediaOptimizerService: @unchecked Sendable {
         exportSession.shouldOptimizeForNetworkUse = true
         let outputType: AVFileType = exportSession.supportedFileTypes.contains(.mov) ? .mov : .mp4
 
-        try await exportSession.export(to: tempURL, as: outputType)
+        if #available(iOS 18.0, *) {
+            try await exportSession.export(to: tempURL, as: outputType)
+        } else {
+            exportSession.outputURL = tempURL
+            exportSession.outputFileType = outputType
+            let box = LegacyExportSessionBox(session: exportSession)
+            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+                box.session.exportAsynchronously {
+                    switch box.session.status {
+                    case .completed:
+                        continuation.resume()
+                    case .failed, .cancelled:
+                        continuation.resume(throwing: box.session.error ?? MediaOptimizerError.exportFailed("Export cancelled or failed"))
+                    default:
+                        continuation.resume(throwing: MediaOptimizerError.exportFailed("Unexpected export status"))
+                    }
+                }
+            }
+        }
 
         let values = try tempURL.resourceValues(forKeys: [.fileSizeKey])
         let afterBytes = Int64(values.fileSize ?? 0)
@@ -186,4 +204,9 @@ private struct UncheckedAVAssetBox: @unchecked Sendable {
 
 private final class SendableStringBox: @unchecked Sendable {
     var value: String?
+}
+
+private final class LegacyExportSessionBox: @unchecked Sendable {
+    let session: AVAssetExportSession
+    init(session: AVAssetExportSession) { self.session = session }
 }

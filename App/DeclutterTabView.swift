@@ -15,6 +15,7 @@ struct DeclutterTabView: View {
                         subtitle: "100% On-Device Photo & Media Care",
                         isDemoMode: viewModel.isDemoMode,
                         protectedCount: viewModel.protectedEntries.count,
+                        onOpenHistory: { viewModel.isHistorySheetPresented = true },
                         onOpenVault: { viewModel.isVaultSheetPresented = true }
                     )
 
@@ -379,6 +380,16 @@ struct DeclutterTabView: View {
                             .foregroundStyle(AuroraPalette.textMuted)
                             .lineLimit(2)
                             .multilineTextAlignment(.trailing)
+                    }
+
+                    HStack(spacing: 5) {
+                        Image(systemName: "checkmark.shield.fill")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(AuroraPalette.keeperEmerald)
+                        Text("Why safe: \(category.safetyReason)")
+                            .font(.system(size: 10.5, weight: .regular))
+                            .foregroundStyle(AuroraPalette.textSecondary)
+                            .lineLimit(1)
                     }
                 }
             }

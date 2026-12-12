@@ -61,6 +61,16 @@ public final class AppViewModel {
     public var scrubbedFileLabel: String = ""
     public var lastClipboardSanitizeResult: ClipboardSanitizeResult?
 
+    // 6. Scheduled Scan Reminders, Low-Storage Alerts, Cleanup History & Storage Trends
+    public var scanReminderCadence: ScanReminderCadence = .off
+    public var lowStorageThreshold: LowStorageAlertThreshold = .gb10
+    public var cleanupEntries: [CleanupHistoryEntry] = []
+    public var lifetimeReclaimedBytes: Int64 = 0
+    public var cleanupLogShareURL: URL?
+    public var isHistorySheetPresented: Bool = false
+    public var trendSnapshots: [StorageTrendSnapshot] = []
+    public var trendComparison: StorageTrendComparison?
+
     // Files & Downloads
     public var fileItems: [FileClutterItem] = []
     public var selectedFileIDs: Set<String> = []
@@ -69,6 +79,7 @@ public final class AppViewModel {
 
     // Storage & Protected Vault
     public var storageSnapshot: StorageSnapshot
+    public var systemDataDiagnosis: SystemDataDiagnosis
     public var protectedEntries: [ProtectedEntry] = []
 
     public var activeCategoryDetail: DeclutterCategory?
@@ -76,6 +87,8 @@ public final class AppViewModel {
     public var toastMessage: String?
 
     private let vaultStore: ProtectedVaultStore
+    private let historyStore: CleanupHistoryStore
+    private let trendStore: StorageTrendStore
     private let bookmarkDefaultsKey = "ClearMyiPhone.FolderBookmarks"
 
     public enum FileFilterOption: String, CaseIterable, Identifiable {
@@ -89,16 +102,27 @@ public final class AppViewModel {
 
     public init() {
         self.vaultStore = ProtectedVaultStore()
-        self.storageSnapshot = StorageHealthMonitor.currentSnapshot()
+        self.historyStore = CleanupHistoryStore()
+        self.trendStore = StorageTrendStore()
+        let initialStorage = StorageHealthMonitor.currentSnapshot()
+        self.storageSnapshot = initialStorage
+        self.systemDataDiagnosis = SystemDataExplainer.diagnose(snapshot: initialStorage)
         self.protectedEntries = vaultStore.entries
         self.photoAuthStatus = PhotoLibraryScanner.shared.authorizationStatus()
         self.contactsBackups = ContactsDeclutterService.shared.backupVault.listBackups()
+        self.scanReminderCadence = ScanScheduleManager.shared.savedCadence()
+        self.lowStorageThreshold = ScanScheduleManager.shared.savedLowStorageThreshold()
+        self.cleanupEntries = historyStore.entries
+        self.lifetimeReclaimedBytes = historyStore.totalLifetimeBytesFreed
+        self.trendSnapshots = trendStore.snapshots
+        self.trendComparison = trendStore.latestComparison
 
         let args = CommandLine.arguments
         let envTab = ProcessInfo.processInfo.environment["CLEARMYIPHONE_DEMO_TAB"]
         var requestedTab: AppTab?
         var openSwipeOnLaunch = false
         var openOptimizerOnLaunch = false
+        var openHistoryOnLaunch = false
 
         for arg in args {
             if arg == "--demo" {
@@ -111,6 +135,9 @@ public final class AppViewModel {
                 } else if raw == "optimizer" {
                     requestedTab = .declutter
                     openOptimizerOnLaunch = true
+                } else if raw == "history" {
+                    requestedTab = .health
+                    openHistoryOnLaunch = true
                 } else {
                     requestedTab = Self.parseTab(raw)
                 }
@@ -132,6 +159,8 @@ public final class AppViewModel {
                 self.isSwipeSheetPresented = true
             } else if openOptimizerOnLaunch {
                 self.isOptimizerSheetPresented = true
+            } else if openHistoryOnLaunch {
+                self.isHistorySheetPresented = true
             }
         } else {
             restoreBookmarkedFoldersAndScan()
@@ -139,6 +168,8 @@ public final class AppViewModel {
                 Task { await runSmartScan() }
             }
         }
+
+        consumePendingShortcutRoute()
     }
 
     private static func parseTab(_ raw: String) -> AppTab? {
@@ -149,6 +180,20 @@ public final class AppViewModel {
         case "shield", "hygiene", "privacy": return .shield
         case "health", "storage": return .health
         default: return nil
+        }
+    }
+
+    public func consumePendingShortcutRoute(_ explicitRaw: String? = nil) {
+        let raw = explicitRaw ?? UserDefaults.standard.string(forKey: ShortcutRouteCommand.pendingDefaultsKey)
+        guard let raw, let cmd = ShortcutRouteCommand(rawValue: raw) else { return }
+        UserDefaults.standard.removeObject(forKey: ShortcutRouteCommand.pendingDefaultsKey)
+        switch cmd {
+        case .openSwipeDeclutter:
+            selectedTab = .declutter
+            isSwipeSheetPresented = true
+        case .openVideoOptimizer:
+            selectedTab = .declutter
+            isOptimizerSheetPresented = true
         }
     }
 
@@ -211,6 +256,14 @@ public final class AppViewModel {
         )
     }
 
+    public var lowStorageEvaluation: LowStorageAlertEvaluation {
+        ScanScheduleEvaluator.evaluateLowStorage(
+            freeBytes: storageSnapshot.availableImportantBytes,
+            threshold: lowStorageThreshold,
+            estimatedReclaimableBytes: combinedReclaimableBytes
+        )
+    }
+
     // MARK: - Demo & Live Scanning
 
     public func enableDemoMode() {
@@ -234,7 +287,10 @@ public final class AppViewModel {
         lastMetadataSummary = nil
         lastClipboardSanitizeResult = nil
         storageSnapshot = StorageHealthMonitor.currentSnapshot()
+        systemDataDiagnosis = SystemDataExplainer.diagnose(snapshot: storageSnapshot)
         photoAuthStatus = PhotoLibraryScanner.shared.authorizationStatus()
+        scanReminderCadence = ScanScheduleManager.shared.savedCadence()
+        lowStorageThreshold = ScanScheduleManager.shared.savedLowStorageThreshold()
         recomputeReport(resetSelection: true)
         restoreBookmarkedFoldersAndScan()
         if photoAuthStatus == .authorized || photoAuthStatus == .limited {
@@ -244,6 +300,10 @@ public final class AppViewModel {
 
     public func loadDemoDataset() {
         storageSnapshot = DemoLibrary.storageSnapshot()
+        systemDataDiagnosis = SystemDataExplainer.diagnose(
+            snapshot: storageSnapshot,
+            explicitSystemDataOverheadBytes: DemoLibrary.demoSystemDataOverheadBytes
+        )
         rawCandidates = DemoLibrary.mediaCandidates()
         recomputeReport(resetSelection: true)
 
@@ -267,6 +327,16 @@ public final class AppViewModel {
         lastClipboardSanitizeResult = PrivacyHygieneEngine.sanitizeTrackingURLs(
             in: DemoLibrary.sampleDirtyClipboardURL()
         )
+
+        scanReminderCadence = .weekly
+        lowStorageThreshold = .gb20
+
+        historyStore.replaceAllForDemo(DemoLibrary.cleanupHistoryEntries())
+        syncCleanupHistoryState()
+
+        trendStore.replaceAllForDemo(DemoLibrary.storageTrendSnapshots())
+        trendSnapshots = trendStore.snapshots
+        trendComparison = trendStore.latestComparison
 
         hasCompletedInitialScan = true
         scanProgress = 1.0
@@ -305,6 +375,7 @@ public final class AppViewModel {
         scanProgress = 0.05
         scanStageText = "Preparing on-device PhotoKit scan…"
         storageSnapshot = StorageHealthMonitor.currentSnapshot()
+        systemDataDiagnosis = SystemDataExplainer.diagnose(snapshot: storageSnapshot)
 
         let scanned = await PhotoLibraryScanner.shared.scanLocalLibrary { [weak self] progress, stage in
             Task { @MainActor in
@@ -315,6 +386,21 @@ public final class AppViewModel {
 
         rawCandidates = scanned
         recomputeReport(resetSelection: true)
+        _ = trendStore.recordScanSnapshot(
+            storage: storageSnapshot,
+            report: report,
+            filesBytes: totalFilesClutterBytes
+        )
+        trendSnapshots = trendStore.snapshots
+        trendComparison = trendStore.latestComparison
+
+        _ = await ScanScheduleManager.shared.evaluateAndNotifyIfLowStorage(
+            snapshot: storageSnapshot,
+            threshold: lowStorageThreshold,
+            estimatedReclaimableBytes: combinedReclaimableBytes,
+            isDemoMode: false
+        )
+
         hasCompletedInitialScan = true
         isScanning = false
         scanProgress = 1.0
@@ -337,6 +423,67 @@ public final class AppViewModel {
             swipeEngine.updateCandidates(rawCandidates, protectedIDs: protectedIDs)
         }
         protectedEntries = vaultStore.entries
+    }
+
+    // MARK: - Schedules, Cleanup History & Recovery
+
+    public func updateReminderCadence(_ cadence: ScanReminderCadence) {
+        scanReminderCadence = cadence
+        Task {
+            let ok = await ScanScheduleManager.shared.applyReminderCadence(cadence, isDemoMode: isDemoMode)
+            if !ok && cadence != .off {
+                scanReminderCadence = .off
+                showToast("Enable Notifications in iOS Settings to schedule reminders")
+            } else if cadence != .off {
+                showToast("\(cadence.rawValue) local scan reminder scheduled")
+            } else {
+                showToast("Scheduled scan reminders turned off")
+            }
+        }
+    }
+
+    public func updateLowStorageThreshold(_ threshold: LowStorageAlertThreshold) {
+        lowStorageThreshold = threshold
+        ScanScheduleManager.shared.saveLowStorageThreshold(threshold)
+        if threshold != .off {
+            Task {
+                _ = await ScanScheduleManager.shared.evaluateAndNotifyIfLowStorage(
+                    snapshot: storageSnapshot,
+                    threshold: threshold,
+                    estimatedReclaimableBytes: combinedReclaimableBytes,
+                    isDemoMode: isDemoMode
+                )
+            }
+            showToast("Low-storage alert set to \(threshold.rawValue)")
+        } else {
+            showToast("Low-storage alert disabled")
+        }
+    }
+
+    public func refreshCleanupLogExportFile() {
+        cleanupLogShareURL = try? historyStore.writeExportLogFile()
+    }
+
+    public func restoreQuarantinedHistoryEntry(_ entry: CleanupHistoryEntry) {
+        let count = historyStore.restoreQuarantinedEntry(id: entry.id)
+        syncCleanupHistoryState()
+        if isDemoMode {
+            loadDemoDataset()
+            // Mark restored on the demo history row so UI reflects it immediately
+            _ = historyStore.restoreQuarantinedEntry(id: entry.id)
+            syncCleanupHistoryState()
+            showToast("Simulated restoring \(entry.itemCount) quarantined files")
+        } else if count > 0 {
+            restoreBookmarkedFoldersAndScan()
+            storageSnapshot = StorageHealthMonitor.currentSnapshot()
+            showToast("Restored \(count) quarantined files to their original folders")
+        }
+    }
+
+    private func syncCleanupHistoryState() {
+        cleanupEntries = historyStore.entries
+        lifetimeReclaimedBytes = historyStore.totalLifetimeBytesFreed
+        cleanupLogShareURL = try? historyStore.writeExportLogFile()
     }
 
     // MARK: - 1. Swipe Declutter Actions
@@ -365,11 +512,20 @@ public final class AppViewModel {
         guard !staged.isEmpty else { return }
         let bytes = swipeEngine.stagedSavingsBytes
         let ids = staged.map(\.id)
+        let titles = staged.map(\.title)
 
         if isDemoMode {
             _ = swipeEngine.markStagedCommitted()
             rawCandidates.removeAll { ids.contains($0.id) }
             recomputeReport(resetSelection: false)
+            _ = historyStore.record(
+                kind: .swipeDeclutter,
+                itemCount: ids.count,
+                bytesFreed: bytes,
+                itemTitles: titles,
+                recoveryStatus: .iosRecentlyDeleted(expiresAt: Date().addingTimeInterval(86_400 * 30))
+            )
+            syncCleanupHistoryState()
             showToast("Simulated moving \(ids.count) swiped items (\(ByteFormatting.string(fromByteCount: bytes))) to Recently Deleted")
             return
         }
@@ -380,6 +536,14 @@ public final class AppViewModel {
             rawCandidates.removeAll { ids.contains($0.id) }
             recomputeReport(resetSelection: false)
             storageSnapshot = StorageHealthMonitor.currentSnapshot()
+            _ = historyStore.record(
+                kind: .swipeDeclutter,
+                itemCount: ids.count,
+                bytesFreed: bytes,
+                itemTitles: titles,
+                recoveryStatus: .iosRecentlyDeleted(expiresAt: Date().addingTimeInterval(86_400 * 30))
+            )
+            syncCleanupHistoryState()
             showToast("Moved \(ids.count) swiped items to iOS Recently Deleted (30-day recovery)")
         } catch {
             showToast("Trash commit cancelled")
@@ -407,6 +571,14 @@ public final class AppViewModel {
                 rawCandidates.removeAll { $0.id == video.id }
                 recomputeReport(resetSelection: false)
             }
+            _ = historyStore.record(
+                kind: .videoCompression,
+                itemCount: 1,
+                bytesFreed: outcome.savedBytes,
+                itemTitles: ["\(video.title) (\(ByteFormatting.string(fromByteCount: outcome.beforeBytes)) → \(ByteFormatting.string(fromByteCount: outcome.afterBytes)))"],
+                recoveryStatus: .optimizedCopySaved
+            )
+            syncCleanupHistoryState()
             isOptimizingMedia = false
             optimizerProgressText = ""
             showToast("Simulated HEVC compression: saved \(ByteFormatting.string(fromByteCount: outcome.savedBytes)) (\(outcome.savingsPercent)%)")
@@ -424,6 +596,14 @@ public final class AppViewModel {
                 rawCandidates.removeAll { $0.id == video.id }
                 recomputeReport(resetSelection: false)
             }
+            _ = historyStore.record(
+                kind: .videoCompression,
+                itemCount: 1,
+                bytesFreed: outcome.savedBytes,
+                itemTitles: ["\(video.title) (\(ByteFormatting.string(fromByteCount: outcome.beforeBytes)) → \(ByteFormatting.string(fromByteCount: outcome.afterBytes)))"],
+                recoveryStatus: .optimizedCopySaved
+            )
+            syncCleanupHistoryState()
             storageSnapshot = StorageHealthMonitor.currentSnapshot()
             showToast("Saved \(ByteFormatting.string(fromByteCount: outcome.savedBytes)) (\(outcome.savingsPercent)%) via HEVC")
         } catch {
@@ -457,6 +637,14 @@ public final class AppViewModel {
                 rawCandidates.removeAll { ids.contains($0.id) }
                 recomputeReport(resetSelection: false)
             }
+            _ = historyStore.record(
+                kind: .livePhotoStillConversion,
+                itemCount: livePhotos.count,
+                bytesFreed: totalSaved,
+                itemTitles: livePhotos.map(\.title),
+                recoveryStatus: .optimizedCopySaved
+            )
+            syncCleanupHistoryState()
             isOptimizingMedia = false
             optimizerProgressText = ""
             showToast("Simulated converting \(livePhotos.count) Live Photos -> Stills (saved \(ByteFormatting.string(fromByteCount: totalSaved)))")
@@ -464,11 +652,13 @@ public final class AppViewModel {
         }
 
         var convertedIDs: [String] = []
+        var convertedTitles: [String] = []
         var totalSaved: Int64 = 0
         for item in livePhotos {
             if let outcome = try? await MediaOptimizerService.shared.extractStillFromLivePhoto(candidate: item) {
                 completedOptimizations.insert(outcome, at: 0)
                 convertedIDs.append(item.id)
+                convertedTitles.append(item.title)
                 totalSaved += outcome.savedBytes
             }
         }
@@ -477,6 +667,16 @@ public final class AppViewModel {
             let idSet = Set(convertedIDs)
             rawCandidates.removeAll { idSet.contains($0.id) }
             recomputeReport(resetSelection: false)
+        }
+        if !convertedIDs.isEmpty {
+            _ = historyStore.record(
+                kind: .livePhotoStillConversion,
+                itemCount: convertedIDs.count,
+                bytesFreed: totalSaved,
+                itemTitles: convertedTitles,
+                recoveryStatus: .optimizedCopySaved
+            )
+            syncCleanupHistoryState()
         }
         storageSnapshot = StorageHealthMonitor.currentSnapshot()
         isOptimizingMedia = false
@@ -746,11 +946,21 @@ public final class AppViewModel {
         let idsToDelete = Array(selectedMediaIDs)
         guard !idsToDelete.isEmpty else { return }
         let reclaimed = selectedMediaBytes
+        let lookup = report.allFlaggedCandidatesByID
+        let titles = idsToDelete.compactMap { lookup[$0]?.title }
 
         if isDemoMode {
             rawCandidates.removeAll { selectedMediaIDs.contains($0.id) }
             selectedMediaIDs.removeAll()
             recomputeReport(resetSelection: false)
+            _ = historyStore.record(
+                kind: .photoDeclutter,
+                itemCount: idsToDelete.count,
+                bytesFreed: reclaimed,
+                itemTitles: titles,
+                recoveryStatus: .iosRecentlyDeleted(expiresAt: Date().addingTimeInterval(86_400 * 30))
+            )
+            syncCleanupHistoryState()
             showToast("Simulated moving \(idsToDelete.count) items (\(ByteFormatting.string(fromByteCount: reclaimed))) to Recently Deleted")
             return
         }
@@ -761,6 +971,14 @@ public final class AppViewModel {
             selectedMediaIDs.removeAll()
             recomputeReport(resetSelection: false)
             storageSnapshot = StorageHealthMonitor.currentSnapshot()
+            _ = historyStore.record(
+                kind: .photoDeclutter,
+                itemCount: idsToDelete.count,
+                bytesFreed: reclaimed,
+                itemTitles: titles,
+                recoveryStatus: .iosRecentlyDeleted(expiresAt: Date().addingTimeInterval(86_400 * 30))
+            )
+            syncCleanupHistoryState()
             showToast("Moved \(idsToDelete.count) items to iOS Recently Deleted (30-day recovery)")
         } catch {
             showToast("Cleanup cancelled or declined")
@@ -775,22 +993,36 @@ public final class AppViewModel {
         if isDemoMode {
             fileItems.removeAll { selectedFileIDs.contains($0.id) }
             selectedFileIDs.removeAll()
-            showToast("Simulated removing \(targetItems.count) files (\(ByteFormatting.string(fromByteCount: bytes)))")
+            _ = historyStore.record(
+                kind: .filesCleanup,
+                itemCount: targetItems.count,
+                bytesFreed: bytes,
+                itemTitles: targetItems.map(\.relativePath),
+                recoveryStatus: .demoSimulated
+            )
+            syncCleanupHistoryState()
+            showToast("Simulated quarantining \(targetItems.count) files (\(ByteFormatting.string(fromByteCount: bytes)))")
             return
         }
 
-        var removedCount = 0
-        for item in targetItems {
-            let accessed = item.url.startAccessingSecurityScopedResource()
-            defer { if accessed { item.url.stopAccessingSecurityScopedResource() } }
-            if (try? FileManager.default.removeItem(at: item.url)) != nil {
-                removedCount += 1
-                fileItems.removeAll { $0.id == item.id }
-                selectedFileIDs.remove(item.id)
+        var activeScopes: [URL] = []
+        for item in targetItems where item.url.startAccessingSecurityScopedResource() {
+            activeScopes.append(item.url)
+        }
+        defer {
+            for url in activeScopes {
+                url.stopAccessingSecurityScopedResource()
             }
         }
-        storageSnapshot = StorageHealthMonitor.currentSnapshot()
-        showToast("Removed \(removedCount) clutter files (\(ByteFormatting.string(fromByteCount: bytes)))")
+
+        if let entry = historyStore.quarantineAndRecordFiles(targetItems) {
+            let removedPaths = Set(targetItems.map(\.id))
+            fileItems.removeAll { removedPaths.contains($0.id) }
+            selectedFileIDs.subtract(removedPaths)
+            syncCleanupHistoryState()
+            storageSnapshot = StorageHealthMonitor.currentSnapshot()
+            showToast("Quarantined \(entry.itemCount) files (\(ByteFormatting.string(fromByteCount: entry.bytesFreed))) · 1-tap restorable")
+        }
     }
 
     // MARK: - Security-Scoped Folder Scanning (`On My iPhone` / `Downloads`)

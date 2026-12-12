@@ -184,10 +184,11 @@ public struct TopHeaderBar: View {
     let subtitle: String
     let isDemoMode: Bool
     let protectedCount: Int
+    var onOpenHistory: (() -> Void)? = nil
     let onOpenVault: () -> Void
 
     public var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 8) {
             AppBrandGlyph()
                 .frame(width: 34, height: 34)
 
@@ -211,9 +212,23 @@ public struct TopHeaderBar: View {
                 Text(subtitle)
                     .font(.system(size: 12, weight: .regular))
                     .foregroundStyle(AuroraPalette.textSecondary)
+                    .lineLimit(1)
             }
 
-            Spacer()
+            Spacer(minLength: 4)
+
+            if let onOpenHistory {
+                Button(action: onOpenHistory) {
+                    Image(systemName: "clock.arrow.circlepath")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.90))
+                        .padding(8)
+                        .background(Circle().fill(.ultraThinMaterial))
+                        .overlay(Circle().strokeBorder(Color.white.opacity(0.18), lineWidth: 0.8))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Cleanup History & Recovery")
+            }
 
             Button(action: onOpenVault) {
                 HStack(spacing: 5) {
@@ -224,7 +239,7 @@ public struct TopHeaderBar: View {
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(.white.opacity(0.92))
                 }
-                .padding(.horizontal, 11)
+                .padding(.horizontal, 10)
                 .padding(.vertical, 7)
                 .background(Capsule().fill(.ultraThinMaterial))
                 .overlay(Capsule().strokeBorder(Color.white.opacity(0.18), lineWidth: 0.8))

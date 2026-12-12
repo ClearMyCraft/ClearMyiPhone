@@ -4,7 +4,7 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/brand/banners/clearmyiphone-hero-dark.png">
     <source media="(prefers-color-scheme: light)" srcset="docs/brand/banners/clearmyiphone-hero-light.png">
-    <img alt="ClearMyiPhone — Free, open-source iOS photo declutterer, HEVC video compressor & privacy shield in Swift 6" src="docs/brand/banners/clearmyiphone-hero-dark.png" width="100%">
+    <img alt="ClearMyiPhone — Free, open-source iOS photo declutterer, HEVC video compressor, System Data explainer & privacy shield in Swift 6" src="docs/brand/banners/clearmyiphone-hero-dark.png" width="100%">
   </picture>
 </a>
 
@@ -24,18 +24,18 @@
 
 </div>
 
-**ClearMyiPhone** is a free, open-source iOS photo declutterer, hardware HEVC video compressor, perceptual burst deduplicator, `On My iPhone` Downloads cleaner, and privacy hygiene shield written in pure **Swift 6** and **SwiftUI** for **iOS 17+**.
+**ClearMyiPhone** is a free, open-source iOS photo declutterer, hardware HEVC video compressor, perceptual burst deduplicator, `On My iPhone` Downloads cleaner, `"System Data"` explainer, and privacy hygiene shield written in pure **Swift 6** and **SwiftUI** for **iOS 17+**.
 
-Every scan runs **100% locally on-device** with zero network calls or cloud uploads, keeps your sharpest **Best Shot** untouched, backs up Contacts to `.vcf` before merging, and moves cleaned media safely into **iOS Recently Deleted (30-day recovery)**.
+Every scan runs **100% locally on-device** with zero network calls or cloud uploads, explains **why every category is safe**, keeps your sharpest **Best Shot** untouched, backs up Contacts to `.vcf` before merging, quarantines cleaned Downloads for **1-tap restore**, and moves cleaned media into **iOS Recently Deleted (30-day recovery)**.
 
 ## What's Inside
 
-- **Smart Declutter & Fast Swipe Deck** — One-tap local `PhotoKit` scan plus a silky 60/120fps card-swipe mode filtered by **Month**, **Recent**, **Similar & Bursts**, or **Screenshots** with 1-tap **Undo**, live **Staged Savings** math, haptics, and batch commit to *Recently Deleted*.
+- **Smart Declutter & Fast Swipe Deck** — One-tap local `PhotoKit` scan with inline *"Why this is safe"* reasons plus a silky 60/120fps card-swipe mode filtered by **Month**, **Recent**, **Similar & Bursts**, or **Screenshots** with 1-tap **Undo**, live **Staged Savings** math, haptics, and batch commit to *Recently Deleted*.
 - **Hardware HEVC Video Compressor & Live Photo → Still Converter** — On-device `AVAssetExportSession` re-encoding (`1080p HEVC Balanced` & `4K HEVC High Efficiency`, 50–80% smaller) and `PHAssetResourceManager` full-resolution still extraction preserving `creationDate` and GPS `location`.
 - **Perceptual Similarity & Best Shot Engine** — Computes fast 64-bit horizontal gradient difference hashes (`dHash`) with hardware `POPCNT` Hamming clustering and 2D Laplacian edge-variance sharpness ranking so your sharpest frame stays locked as **Best Shot · Kept**.
-- **Calendar Spam Shield & Contacts `.vcf` Safe Merger** — Local `EventKit` scanner flagging rogue subscribed spam calendars, scareware alerts, and phishing links (plus Safari Web Push hygiene steps), alongside a `Contacts` duplicate merger & incomplete-shell cleaner that **mandatorily saves a timestamped `.vcf` snapshot** before any edit.
-- **Privacy EXIF / GPS Scrubber & Tracking-Link Sanitizer** — Local `ImageIO` (`{GPS}`, `{Exif}`, `{TIFF}`, `{MakerApple}`) photo scrubber and `PDFKit` document metadata stripper paired with `ShareLink`, plus 1-tap clipboard URL sanitizer removing `utm_*`, `fbclid`, `gclid`, `igshid`, `si`, `mc_eid`, `_hsenc`, and `mkt_tok`.
-- **Downloads Cleaner, Protected Vault & Storage Health** — Security-scoped 3-stage `SHA-256` exact file deduplicator, persistent exclusion vault, and live APFS **iOS Purgeable System Cache** & thermal telemetry.
+- **Calendar Spam Shield, Contacts `.vcf` Merger & EXIF / Link Hygiene** — Local `EventKit` rogue subscription & phishing scanner (plus Safari Web Push hygiene steps), `Contacts` duplicate merger that **mandatorily saves a `.vcf` snapshot** before editing, `ImageIO` (`{GPS}`, `{Exif}`, `{TIFF}`, `{MakerApple}`) & `PDFKit` metadata scrubber with `ShareLink`, and 1-tap clipboard tracking-URL sanitizer (`utm_*`, `fbclid`, `gclid`, `igshid`, `si`, `mc_eid`, `_hsenc`, `mkt_tok`).
+- **Unmasking iOS `"System Data"`, Storage Trends & Cleanup History** — Plain-language breakdown of iPhone's grey `"System Data"` bar + **Known iOS Storage-Bug Detector** (35–60 GB runaway cache bloat & staged OTA packages), **"What Grew Since Last Scan"** category delta tracker, and a persistent **Cleanup History & Recovery** ledger with 1-tap File Quarantine restore and plain-text `.txt` log export.
+- **Scheduled Reminders, Low-Storage Alerts & Apple Shortcuts** — Weekly / Monthly local notification reminders (never deletes unattended), `5 GB` / `10 GB` / `20 GB` low-storage alerts, and native `AppIntents` actions for the **Shortcuts** app, **Action Button**, and **Back Tap**.
 
 <table>
   <tr>
@@ -52,8 +52,8 @@ Every scan runs **100% locally on-device** with zero network calls or cloud uplo
       <sub><b>Shield</b> — Calendar spam, Contacts .vcf &amp; EXIF scrubber.</sub>
     </td>
     <td width="25%">
-      <img src="docs/screenshots/health.png" alt="Storage Health tab" width="100%">
-      <sub><b>Health</b> — APFS purgeable cache &amp; thermal telemetry.</sub>
+      <img src="docs/screenshots/health.png" alt="Storage Health & System Data tab" width="100%">
+      <sub><b>Health</b> — System Data explainer, trends &amp; schedules.</sub>
     </td>
   </tr>
 </table>
@@ -66,7 +66,7 @@ Every scan runs **100% locally on-device** with zero network calls or cloud uplo
 
 ## Build from Source
 
-Requires **Xcode 26** (Swift 6.2+) on macOS — zero external build dependencies:
+Requires **Xcode 16.2+** or **Xcode 26** (Swift 6+) on macOS — zero external build dependencies:
 
 ```bash
 git clone https://github.com/ClearMyCraft/ClearMyiPhone.git
@@ -82,7 +82,7 @@ xcrun simctl install booted build/ClearMyiPhone-Sim.app
 xcrun simctl launch booted com.clearmycraft.ClearMyiPhone --demo
 ```
 
-See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for perceptual `dHash`, HEVC optimization, `.vcf` contact safety, and `ImageIO` EXIF scrubbing architecture.
+See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for perceptual `dHash`, HEVC optimization, `.vcf` contact safety, `System Data` diagnostics, and `ImageIO` EXIF scrubbing details.
 
 ## Contributing & License
 

@@ -75,9 +75,16 @@ struct RootTabView: View {
             MediaOptimizerSheet(viewModel: viewModel)
                 .preferredColorScheme(.dark)
         }
+        .sheet(isPresented: $viewModel.isHistorySheetPresented) {
+            CleanupHistorySheet(viewModel: viewModel)
+                .preferredColorScheme(.dark)
+        }
         .sheet(isPresented: $viewModel.isVaultSheetPresented) {
             ProtectedVaultSheet(viewModel: viewModel)
                 .preferredColorScheme(.dark)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: ShortcutRouteCommand.notificationName)) { note in
+            viewModel.consumePendingShortcutRoute(note.object as? String)
         }
     }
 }

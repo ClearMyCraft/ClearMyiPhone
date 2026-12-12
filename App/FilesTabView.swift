@@ -17,6 +17,7 @@ struct FilesTabView: View {
                         subtitle: "On My iPhone · Downloads & SHA-256 Deduplicator",
                         isDemoMode: viewModel.isDemoMode,
                         protectedCount: viewModel.protectedEntries.count,
+                        onOpenHistory: { viewModel.isHistorySheetPresented = true },
                         onOpenVault: { viewModel.isVaultSheetPresented = true }
                     )
 
@@ -268,6 +269,16 @@ struct FilesTabView: View {
                             .foregroundStyle(AuroraPalette.keeperEmerald)
                         }
                         .buttonStyle(.plain)
+                    }
+
+                    HStack(spacing: 5) {
+                        Image(systemName: "checkmark.shield.fill")
+                            .font(.system(size: 9.5, weight: .semibold))
+                            .foregroundStyle(AuroraPalette.keeperEmerald)
+                        Text("Why safe: \(item.primaryReason.safetyReason)")
+                            .font(.system(size: 10.5))
+                            .foregroundStyle(AuroraPalette.textMuted)
+                            .lineLimit(1)
                     }
                 }
             }

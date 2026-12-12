@@ -68,6 +68,22 @@ public enum DeclutterCategory: String, CaseIterable, Codable, Sendable, Identifi
             return false
         }
     }
+
+    /// Plain-language "Why this is safe" guarantee surfaced in category cards and review sheets.
+    public var safetyReason: String {
+        switch self {
+        case .similarBursts:
+            return "Highest-sharpness Best Shot stays unselected; removed copies stay recoverable in iOS Photos → Recently Deleted for 30 days."
+        case .screenshots:
+            return "Only flags screen captures and screen recordings; every removed item stays recoverable in iOS Photos → Recently Deleted for 30 days."
+        case .largeVideos:
+            return "Opt-in review only — never auto-selected; compress via HEVC to keep the full clip or recover from Recently Deleted for 30 days."
+        case .blurry:
+            return "Opt-in review only — flags low edge-sharpness captures while keeping every item recoverable in Recently Deleted for 30 days."
+        case .livePhotos:
+            return "Opt-in review only — extract a full-resolution crisp still first or recover the original Live Photo for 30 days."
+        }
+    }
 }
 
 public enum SyntheticSceneStyle: String, Codable, Sendable, Hashable {
@@ -258,6 +274,18 @@ public enum FileClutterReason: String, Codable, Sendable, Hashable, CaseIterable
         case .exactDuplicate: return "doc.on.doc.fill"
         case .largeArchiveOrMedia: return "internaldrive.fill"
         case .staleDownload: return "clock.arrow.circlepath"
+        }
+    }
+
+    /// Plain-language "Why this is safe" guarantee surfaced on file clutter cards.
+    public var safetyReason: String {
+        switch self {
+        case .exactDuplicate:
+            return "Verified byte-identical via full streaming SHA-256 hash; the earliest original file is kept untouched and removals are quarantined for 1-tap restore."
+        case .largeArchiveOrMedia:
+            return "Opt-in review only — never auto-selected; moved into ClearMyiPhone's local Recovery Quarantine first for 1-tap restore."
+        case .staleDownload:
+            return "Opt-in review only for downloads untouched >= 60 days; quarantined locally for 1-tap restore before permanent removal."
         }
     }
 }

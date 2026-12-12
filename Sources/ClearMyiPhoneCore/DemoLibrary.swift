@@ -700,4 +700,146 @@ public enum DemoLibrary {
             ]
         )
     }
+
+    public static let demoSystemDataOverheadBytes: Int64 = 42_800_000_000
+
+    public static func cleanupHistoryEntries() -> [CleanupHistoryEntry] {
+        let now = Date()
+        return [
+            CleanupHistoryEntry(
+                id: "demo-hist-hevc",
+                timestamp: now.addingTimeInterval(-3600 * 6),
+                kind: .videoCompression,
+                itemCount: 1,
+                bytesFreed: 3_120_000_000,
+                itemTitles: ["Alps Ridge 4K60 ProRes.mov (4.2 GB → 1.08 GB HEVC)"],
+                recoveryStatus: .optimizedCopySaved
+            ),
+            CleanupHistoryEntry(
+                id: "demo-hist-files",
+                timestamp: now.addingTimeInterval(-86_400 * 2),
+                kind: .filesCleanup,
+                itemCount: 2,
+                bytesFreed: 1_180_000_000,
+                itemTitles: [
+                    "Downloads/Old-Conference-Recording-Copy.wav",
+                    "Downloads/Archived-Map-Tiles-2024.zip"
+                ],
+                recoveryStatus: .quarantinedFiles(files: [
+                    QuarantinedFileRecord(
+                        quarantinedFileName: "demo-q1.wav",
+                        originalPath: "/On My iPhone/Downloads/Old-Conference-Recording-Copy.wav",
+                        byteSize: 640_000_000
+                    ),
+                    QuarantinedFileRecord(
+                        quarantinedFileName: "demo-q2.zip",
+                        originalPath: "/On My iPhone/Downloads/Archived-Map-Tiles-2024.zip",
+                        byteSize: 540_000_000
+                    )
+                ])
+            ),
+            CleanupHistoryEntry(
+                id: "demo-hist-swipe",
+                timestamp: now.addingTimeInterval(-86_400 * 3),
+                kind: .swipeDeclutter,
+                itemCount: 14,
+                bytesFreed: 940_000_000,
+                itemTitles: [
+                    "ScreenRecording_10-19.mp4",
+                    "Expired Boarding Pass Screenshot",
+                    "+12 more screenshots & soft burst frames"
+                ],
+                recoveryStatus: .iosRecentlyDeleted(expiresAt: now.addingTimeInterval(86_400 * 27))
+            ),
+            CleanupHistoryEntry(
+                id: "demo-hist-live",
+                timestamp: now.addingTimeInterval(-86_400 * 9),
+                kind: .livePhotoStillConversion,
+                itemCount: 3,
+                bytesFreed: 785_000_000,
+                itemTitles: [
+                    "Harbor Sunset · Live → Crisp Still",
+                    "Garden Espresso · Live → Crisp Still",
+                    "City Rain Reflection · Live → Crisp Still"
+                ],
+                recoveryStatus: .optimizedCopySaved
+            )
+        ]
+    }
+
+    public static func storageTrendSnapshots() -> [StorageTrendSnapshot] {
+        let base = referenceDate
+        return [
+            StorageTrendSnapshot(
+                id: "demo-trend-1",
+                capturedAt: base.addingTimeInterval(-86_400 * 28),
+                freeBytes: 52_400_000_000,
+                usedBytes: 203_600_000_000,
+                categoryBytes: [
+                    "4K Videos": 9_400_000_000,
+                    "Screenshots": 3_100_000_000,
+                    "Similar & Bursts": 410_000_000,
+                    "Live Photos": 1_200_000_000,
+                    "Blurry Shots": 140_000_000,
+                    "Downloads & Files": 4_100_000_000
+                ]
+            ),
+            StorageTrendSnapshot(
+                id: "demo-trend-2",
+                capturedAt: base.addingTimeInterval(-86_400 * 21),
+                freeBytes: 48_100_000_000,
+                usedBytes: 207_900_000_000,
+                categoryBytes: [
+                    "4K Videos": 10_600_000_000,
+                    "Screenshots": 3_250_000_000,
+                    "Similar & Bursts": 460_000_000,
+                    "Live Photos": 1_310_000_000,
+                    "Blurry Shots": 155_000_000,
+                    "Downloads & Files": 4_520_000_000
+                ]
+            ),
+            StorageTrendSnapshot(
+                id: "demo-trend-3",
+                capturedAt: base.addingTimeInterval(-86_400 * 14),
+                freeBytes: 45_900_000_000,
+                usedBytes: 210_100_000_000,
+                categoryBytes: [
+                    "4K Videos": 11_300_000_000,
+                    "Screenshots": 3_420_000_000,
+                    "Similar & Bursts": 495_000_000,
+                    "Live Photos": 1_420_000_000,
+                    "Blurry Shots": 168_000_000,
+                    "Downloads & Files": 4_890_000_000
+                ]
+            ),
+            StorageTrendSnapshot(
+                id: "demo-trend-4",
+                capturedAt: base.addingTimeInterval(-86_400 * 7),
+                freeBytes: 43_200_000_000,
+                usedBytes: 212_800_000_000,
+                categoryBytes: [
+                    "4K Videos": 11_880_000_000,
+                    "Screenshots": 3_379_000_000,
+                    "Similar & Bursts": 480_000_000,
+                    "Live Photos": 1_460_000_000,
+                    "Blurry Shots": 172_000_000,
+                    "Downloads & Files": 5_038_500_000
+                ]
+            ),
+            StorageTrendSnapshot(
+                id: "demo-trend-5",
+                capturedAt: base,
+                freeBytes: 41_400_000_000,
+                usedBytes: 214_600_000_000,
+                categoryBytes: [
+                    "4K Videos": 13_680_000_000,       // +1.8 GB grew!
+                    "Screenshots": 2_439_000_000,      // -940 MB shrank after swipe cleanup!
+                    "Similar & Bursts": 543_200_000,   // +63.2 MB
+                    "Live Photos": 1_540_000_000,      // +80 MB
+                    "Blurry Shots": 184_400_000,       // +12.4 MB
+                    "Downloads & Files": 5_448_500_000 // +410 MB grew!
+                ]
+            )
+        ]
+    }
 }

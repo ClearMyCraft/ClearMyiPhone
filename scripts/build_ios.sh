@@ -79,6 +79,7 @@ xcrun --sdk iphonesimulator swiftc \
     -I build/modules-sim -L build/modules-sim -lClearMyiPhoneCore \
     -framework SwiftUI -framework UIKit -framework Photos -framework PhotosUI \
     -framework AVFoundation -framework EventKit -framework Contacts -framework PDFKit -framework ImageIO \
+    -framework AppIntents -framework UserNotifications \
     -o "$SIM_APP/ClearMyiPhone" \
     "${APP_SOURCES[@]}"
 
@@ -107,6 +108,7 @@ xcrun --sdk iphoneos swiftc \
     -I build/modules-ios -L build/modules-ios -lClearMyiPhoneCore \
     -framework SwiftUI -framework UIKit -framework Photos -framework PhotosUI \
     -framework AVFoundation -framework EventKit -framework Contacts -framework PDFKit -framework ImageIO \
+    -framework AppIntents -framework UserNotifications \
     -o "$DEV_APP/ClearMyiPhone" \
     "${APP_SOURCES[@]}"
 

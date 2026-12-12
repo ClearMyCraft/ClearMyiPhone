@@ -174,7 +174,7 @@ struct MakeHeroBanners {
             .foregroundColor: secondaryText,
             .paragraphStyle: paraStyle
         ]
-        let subtitle = "Open-source iOS photo declutterer, perceptual burst deduplicator & Downloads cleaner. Zero telemetry, zero cloud uploads."
+        let subtitle = "Open-source iOS photo declutterer, HEVC video compressor, System Data explainer & privacy shield. Zero cloud uploads."
         NSString(string: subtitle).draw(
             in: CGRect(x: leftX, y: height - 442, width: 730, height: 105),
             withAttributes: subtitleAttrs
@@ -182,9 +182,9 @@ struct MakeHeroBanners {
 
         // Bottom feature chips
         let chips = [
-            "64-Bit Perceptual dHash",
-            "Laplacian Blur Score",
-            "30-Day Recently Deleted",
+            "Swipe & dHash Bursts",
+            "Hardware HEVC 4K",
+            "System Data & Shield",
             "GPL-3.0"
         ]
         var chipX = leftX
@@ -220,7 +220,7 @@ struct MakeHeroBanners {
         // 4. Right Column: Two Real Framed iPhone 17 Simulator Screenshots!
         drawFramedPhone(
             cg: cg,
-            screenshotPath: "docs/screenshots/similar.png",
+            screenshotPath: "docs/screenshots/health.png",
             frameRect: CGRect(x: 1218, y: 46, width: 274, height: 572),
             tiltDegrees: -5.0
         )

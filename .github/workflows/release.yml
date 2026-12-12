@@ -35,7 +35,7 @@ permissions:
 jobs:
   release:
     name: Build & publish
-    runs-on: macos-26
+    runs-on: macos-15
     timeout-minutes: 45
     env:
       TAG: ${{ inputs.tag || github.ref_name }}

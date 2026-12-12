@@ -3,6 +3,13 @@ import Foundation
 public enum SystemDataAccessScope: String, Codable, Sendable, Equatable {
     case cleanableInApp = "Cleanable in App"
     case requiresIOSSettings = "Requires iOS Settings"
+
+    public func localizedTitle(in locale: AppLocale) -> String {
+        switch self {
+        case .cleanableInApp: return AppLocalizer.string(.scopeCleanableInApp, locale: locale)
+        case .requiresIOSSettings: return AppLocalizer.string(.scopeRequiresIOSSettings, locale: locale)
+        }
+    }
 }
 
 public struct SystemDataComponent: Identifiable, Hashable, Sendable {
@@ -46,6 +53,14 @@ public enum SystemDataBugSeverity: String, Codable, Sendable, Equatable {
             return "Heavy Staging Cache"
         case .runawaySystemDataCacheBug:
             return "System Data Bloat Detected"
+        }
+    }
+
+    public func localizedBadgeTitle(in locale: AppLocale) -> String {
+        switch self {
+        case .healthy: return AppLocalizer.string(.severityHealthyBadge, locale: locale)
+        case .elevatedPurgeableStaging: return AppLocalizer.string(.severityStagingBadge, locale: locale)
+        case .runawaySystemDataCacheBug: return AppLocalizer.string(.severityRunawayBadge, locale: locale)
         }
     }
 }

@@ -1,9 +1,11 @@
 import SwiftUI
 import UIKit
+import ClearMyiPhoneCore
 
 @main
 struct ClearMyiPhoneApp: App {
     @State private var viewModel = AppViewModel()
+    @StateObject private var localizer = AppLocalizer.shared
 
     init() {
         let tabAppearance = UITabBarAppearance()
@@ -19,6 +21,8 @@ struct ClearMyiPhoneApp: App {
     var body: some Scene {
         WindowGroup {
             RootTabView(viewModel: viewModel)
+                .environmentObject(localizer)
+                .environment(\.locale, localizer.locale.foundationLocale)
                 .preferredColorScheme(.dark)
         }
     }

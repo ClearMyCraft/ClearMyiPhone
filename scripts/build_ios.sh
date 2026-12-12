@@ -5,7 +5,7 @@
 #
 #   ./scripts/build_ios.sh
 #   ./scripts/build_ios.sh debug
-#   VERSION=0.1.0 BUILD_NUMBER=42 ./scripts/build_ios.sh
+#   VERSION=0.2.0 BUILD_NUMBER=2 ./scripts/build_ios.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

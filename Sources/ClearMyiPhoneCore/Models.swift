@@ -84,6 +84,36 @@ public enum DeclutterCategory: String, CaseIterable, Codable, Sendable, Identifi
             return "Opt-in review only — extract a full-resolution crisp still first or recover the original Live Photo for 30 days."
         }
     }
+
+    public func localizedTitle(in locale: AppLocale) -> String {
+        switch self {
+        case .similarBursts: return AppLocalizer.string(.catSimilarTitle, locale: locale)
+        case .screenshots: return AppLocalizer.string(.catScreenshotsTitle, locale: locale)
+        case .largeVideos: return AppLocalizer.string(.catLargeVideosTitle, locale: locale)
+        case .blurry: return AppLocalizer.string(.catBlurryTitle, locale: locale)
+        case .livePhotos: return AppLocalizer.string(.catLivePhotosTitle, locale: locale)
+        }
+    }
+
+    public func localizedSubtitle(in locale: AppLocale) -> String {
+        switch self {
+        case .similarBursts: return AppLocalizer.string(.catSimilarSubtitle, locale: locale)
+        case .screenshots: return AppLocalizer.string(.catScreenshotsSubtitle, locale: locale)
+        case .largeVideos: return AppLocalizer.string(.catLargeVideosSubtitle, locale: locale)
+        case .blurry: return AppLocalizer.string(.catBlurrySubtitle, locale: locale)
+        case .livePhotos: return AppLocalizer.string(.catLivePhotosSubtitle, locale: locale)
+        }
+    }
+
+    public func localizedSafetyReason(in locale: AppLocale) -> String {
+        switch self {
+        case .similarBursts: return AppLocalizer.string(.catSimilarSafety, locale: locale)
+        case .screenshots: return AppLocalizer.string(.catScreenshotsSafety, locale: locale)
+        case .largeVideos: return AppLocalizer.string(.catLargeVideosSafety, locale: locale)
+        case .blurry: return AppLocalizer.string(.catBlurrySafety, locale: locale)
+        case .livePhotos: return AppLocalizer.string(.catLivePhotosSafety, locale: locale)
+        }
+    }
 }
 
 public enum SyntheticSceneStyle: String, Codable, Sendable, Hashable {
@@ -258,12 +288,14 @@ public struct SimilarityCluster: Identifiable, Hashable, Sendable {
 
 public enum FileClutterReason: String, Codable, Sendable, Hashable, CaseIterable {
     case exactDuplicate
+    case oversizedImage
     case largeArchiveOrMedia
     case staleDownload
 
     public var badgeTitle: String {
         switch self {
         case .exactDuplicate: return "Exact SHA-256 Duplicate"
+        case .oversizedImage: return "Oversized Image > 4 MB"
         case .largeArchiveOrMedia: return "Large >= 25 MB"
         case .staleDownload: return "Stale >= 60 Days"
         }
@@ -272,6 +304,7 @@ public enum FileClutterReason: String, Codable, Sendable, Hashable, CaseIterable
     public var symbolName: String {
         switch self {
         case .exactDuplicate: return "doc.on.doc.fill"
+        case .oversizedImage: return "photo.badge.arrow.down.fill"
         case .largeArchiveOrMedia: return "internaldrive.fill"
         case .staleDownload: return "clock.arrow.circlepath"
         }
@@ -282,10 +315,30 @@ public enum FileClutterReason: String, Codable, Sendable, Hashable, CaseIterable
         switch self {
         case .exactDuplicate:
             return "Verified byte-identical via full streaming SHA-256 hash; the earliest original file is kept untouched and removals are quarantined for 1-tap restore."
+        case .oversizedImage:
+            return "Opt-in review only — squeeze via ImageIO to HEIC/JPEG while quarantining the uncompressed original locally for 1-tap restore."
         case .largeArchiveOrMedia:
             return "Opt-in review only — never auto-selected; moved into ClearMyiPhone's local Recovery Quarantine first for 1-tap restore."
         case .staleDownload:
             return "Opt-in review only for downloads untouched >= 60 days; quarantined locally for 1-tap restore before permanent removal."
+        }
+    }
+
+    public func localizedBadgeTitle(in locale: AppLocale) -> String {
+        switch self {
+        case .exactDuplicate: return AppLocalizer.string(.reasonExactDuplicateBadge, locale: locale)
+        case .oversizedImage: return AppLocalizer.string(.reasonOversizedImageBadge, locale: locale)
+        case .largeArchiveOrMedia: return AppLocalizer.string(.reasonLargeFileBadge, locale: locale)
+        case .staleDownload: return AppLocalizer.string(.reasonStaleDownloadBadge, locale: locale)
+        }
+    }
+
+    public func localizedSafetyReason(in locale: AppLocale) -> String {
+        switch self {
+        case .exactDuplicate: return AppLocalizer.string(.reasonExactDuplicateSafety, locale: locale)
+        case .oversizedImage: return AppLocalizer.string(.reasonOversizedImageSafety, locale: locale)
+        case .largeArchiveOrMedia: return AppLocalizer.string(.reasonLargeFileSafety, locale: locale)
+        case .staleDownload: return AppLocalizer.string(.reasonStaleDownloadSafety, locale: locale)
         }
     }
 }
@@ -329,8 +382,13 @@ public struct FileClutterItem: Identifiable, Hashable, Sendable {
 
     public var primaryReason: FileClutterReason {
         if reasons.contains(.exactDuplicate) { return .exactDuplicate }
+        if reasons.contains(.oversizedImage) { return .oversizedImage }
         if reasons.contains(.largeArchiveOrMedia) { return .largeArchiveOrMedia }
         return .staleDownload
+    }
+
+    public var isCompressibleImage: Bool {
+        reasons.contains(.oversizedImage) || ImageSqueezer.isCompressibleImageFile(url: url, byteSize: byteSize)
     }
 }
 

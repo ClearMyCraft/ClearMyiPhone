@@ -3,7 +3,13 @@
 All notable changes to **ClearMyiPhone** are documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.2.0] - 2026-12-12
+
+### Added
+- **6-Language Localization & Live In-App Language Switcher (`AppLocalizer`)** — Complete built-in translations for English (`en`), Spanish (`es`), German (`de`), French (`fr`), Japanese (`ja`), and Simplified Chinese (`zh-Hans`), `CFBundleLocalizations` bundle registration, automatic `Locale.preferredLanguages` detection on first launch, `UserDefaults` (`clearmyiphone.locale_override`) persistence, and an instant live Language Picker in `HealthTabView`.
+- **On-Device Oversized Photo, Screenshot & Document Squeezer (`ImageSqueezer`)** — Detects > 4 MB uncompressed or bloated PNG, TIFF, BMP, HEIC, and JPEG Photo Library assets and `On My iPhone` image files and compresses them locally via `ImageIO` into space-efficient HEIC/JPEG while preserving full pixel dimensions and moving originals to iOS *Recently Deleted* or local *File Quarantine* for 1-tap restore.
+
+## [0.1.0] - 2026-12-12
 
 ### Added
 - **Scheduled Scan Reminders, Low-Storage Alerts & Apple Shortcuts (`ScanScheduleManager` + `ClearMyShortcuts`)** — Configurable Weekly / Monthly local notification scan reminders (strictly preview-only, never deletes unattended), `5 GB` / `10 GB` / `20 GB` low-storage alerts, and native `AppIntents` (`AppShortcutsProvider`) actions (*Check iPhone Storage Health*, *Open Swipe Declutter*, *Find Large Videos to Compress*) for Shortcuts, Action Button, and Back Tap.

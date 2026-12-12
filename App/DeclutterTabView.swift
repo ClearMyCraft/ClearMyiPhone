@@ -3,6 +3,7 @@ import ClearMyiPhoneCore
 
 struct DeclutterTabView: View {
     @Bindable var viewModel: AppViewModel
+    @ObservedObject private var localizer = AppLocalizer.shared
     @State private var pulseHalo = false
 
     var body: some View {
@@ -12,7 +13,7 @@ struct DeclutterTabView: View {
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 16) {
                     TopHeaderBar(
-                        subtitle: "100% On-Device Photo & Media Care",
+                        subtitle: AppTab.declutter.localizedHeaderSubtitle(in: localizer.locale),
                         isDemoMode: viewModel.isDemoMode,
                         protectedCount: viewModel.protectedEntries.count,
                         onOpenHistory: { viewModel.isHistorySheetPresented = true },
@@ -51,12 +52,12 @@ struct DeclutterTabView: View {
                 scanOrbButton(size: 92)
 
                 VStack(spacing: 6) {
-                    Text("Declutter Your iPhone Locally")
+                    Text(localizer.t(.welcomeTitle))
                         .font(.system(size: 22, weight: .bold))
                         .foregroundStyle(.white)
                         .multilineTextAlignment(.center)
 
-                    Text("Finds similar bursts, blurry shots, forgotten screenshots, and oversized 4K clips right on this iPhone. Nothing is ever uploaded.")
+                    Text(localizer.t(.welcomeBody))
                         .font(.system(size: 14, weight: .regular))
                         .foregroundStyle(AuroraPalette.textSecondary)
                         .multilineTextAlignment(.center)
@@ -68,7 +69,7 @@ struct DeclutterTabView: View {
                     } label: {
                         HStack(spacing: 8) {
                             Image(systemName: "sparkles")
-                            Text("Scan My Photo Library")
+                            Text(localizer.t(.scanPhotoLibraryButton))
                                 .font(.system(size: 15, weight: .semibold))
                         }
                         .frame(maxWidth: .infinity)
@@ -86,7 +87,7 @@ struct DeclutterTabView: View {
                     } label: {
                         HStack(spacing: 6) {
                             Image(systemName: "wand.and.stars")
-                            Text("Try Demo Library")
+                            Text(localizer.t(.tryDemoLibraryButton))
                                 .font(.system(size: 14, weight: .medium))
                         }
                         .frame(maxWidth: .infinity)
@@ -115,7 +116,7 @@ struct DeclutterTabView: View {
                         Circle()
                             .fill(AuroraPalette.keeperEmerald)
                             .frame(width: 7, height: 7)
-                        Text("SMART DECLUTTER")
+                        Text(localizer.t(.smartDeclutterEyebrow))
                             .font(.system(size: 11, weight: .bold))
                             .tracking(0.9)
                             .foregroundStyle(AuroraPalette.textSecondary)
@@ -127,7 +128,7 @@ struct DeclutterTabView: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
 
-                    Text("ready to reclaim across 5 categories")
+                    Text(localizer.t(.readyToReclaimSubtitle))
                         .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(.white.opacity(0.84))
 
@@ -200,14 +201,17 @@ struct DeclutterTabView: View {
                     Image(systemName: viewModel.isScanning ? "rays" : "arrow.trianglehead.2.clockwise")
                         .font(.system(size: 16, weight: .bold))
                         .foregroundStyle(.white)
-                    Text(viewModel.isScanning ? "\(Int(viewModel.scanProgress * 100))%" : "Scan")
+                    Text(viewModel.isScanning ? "\(Int(viewModel.scanProgress * 100))%" : localizer.t(.scanOrbLabel))
                         .font(.system(size: 11, weight: .bold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
                         .foregroundStyle(.white)
                 }
+                .padding(.horizontal, 4)
             }
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Run Smart Declutter Scan")
+        .accessibilityLabel(localizer.t(.scanOrbLabel))
     }
 
     private var quickToolsBentoRow: some View {
@@ -222,17 +226,17 @@ struct DeclutterTabView: View {
                                 .font(.system(size: 15, weight: .bold))
                                 .foregroundStyle(AppTab.declutter.secondaryAurora)
                             Spacer()
-                            Text("\(viewModel.swipeEngine.remainingCount) cards")
+                            Text("\(viewModel.swipeEngine.remainingCount) \(localizer.t(.cardsWord))")
                                 .font(.system(size: 10, weight: .bold))
                                 .padding(.horizontal, 7)
                                 .padding(.vertical, 2.5)
                                 .background(Capsule().fill(Color.white.opacity(0.10)))
                                 .foregroundStyle(.white.opacity(0.88))
                         }
-                        Text("Swipe Declutter")
+                        Text(localizer.t(.swipeDeclutterTitle))
                             .font(.system(size: 14, weight: .semibold))
                             .foregroundStyle(.white)
-                        Text("Fast left/right card deck with 1-tap Undo")
+                        Text(localizer.t(.swipeDeclutterSubtitle))
                             .font(.system(size: 11))
                             .foregroundStyle(AuroraPalette.textSecondary)
                             .lineLimit(2)
@@ -259,10 +263,10 @@ struct DeclutterTabView: View {
                                 .background(Capsule().fill(Color.white.opacity(0.10)))
                                 .foregroundStyle(AuroraPalette.keeperEmerald)
                         }
-                        Text("HEVC & Live Still")
+                        Text(localizer.t(.mediaOptimizerCardTitle))
                             .font(.system(size: 14, weight: .semibold))
                             .foregroundStyle(.white)
-                        Text("Compress 4K clips & convert Live Photos")
+                        Text(localizer.t(.mediaOptimizerCardSubtitle))
                             .font(.system(size: 11))
                             .foregroundStyle(AuroraPalette.textSecondary)
                             .lineLimit(2)
@@ -277,11 +281,11 @@ struct DeclutterTabView: View {
     private var categoryBentoSection: some View {
         VStack(alignment: .leading, spacing: 11) {
             HStack {
-                Text("Media Categories")
+                Text(localizer.t(.mediaCategoriesHeader))
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(.white)
                 Spacer()
-                Text("Tap card to inspect · Check to queue")
+                Text(localizer.t(.mediaCategoriesHint))
                     .font(.system(size: 11, weight: .regular))
                     .foregroundStyle(AuroraPalette.textMuted)
             }
@@ -332,10 +336,10 @@ struct DeclutterTabView: View {
                             }
 
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(category.title)
+                                Text(category.localizedTitle(in: localizer.locale))
                                     .font(.system(size: 15, weight: .semibold))
                                     .foregroundStyle(.white)
-                                Text("\(items.count) items · \(selectedInCat) selected")
+                                Text("\(items.count) \(localizer.t(.itemsWord)) · \(selectedInCat) \(localizer.t(.selectedSuffix))")
                                     .font(.system(size: 12, weight: .regular))
                                     .foregroundStyle(AuroraPalette.textSecondary)
                             }
@@ -347,7 +351,7 @@ struct DeclutterTabView: View {
                                     .font(.system(size: 15, weight: .bold))
                                     .foregroundStyle(.white)
                                 HStack(spacing: 3) {
-                                    Text(category.preselectByDefault ? "Safe" : "Review")
+                                    Text(category.preselectByDefault ? localizer.t(.safeBadge) : localizer.t(.reviewBadge))
                                         .font(.system(size: 10, weight: .semibold))
                                         .foregroundStyle(category.preselectByDefault ? AuroraPalette.keeperEmerald : AuroraPalette.textMuted)
                                     Image(systemName: "chevron.right")
@@ -375,7 +379,7 @@ struct DeclutterTabView: View {
                                 }
                         }
                         Spacer()
-                        Text(category.subtitle)
+                        Text(category.localizedSubtitle(in: localizer.locale))
                             .font(.system(size: 11, weight: .regular))
                             .foregroundStyle(AuroraPalette.textMuted)
                             .lineLimit(2)
@@ -386,7 +390,7 @@ struct DeclutterTabView: View {
                         Image(systemName: "checkmark.shield.fill")
                             .font(.system(size: 10, weight: .semibold))
                             .foregroundStyle(AuroraPalette.keeperEmerald)
-                        Text("Why safe: \(category.safetyReason)")
+                        Text("\(localizer.t(.whySafePrefix)) \(category.localizedSafetyReason(in: localizer.locale))")
                             .font(.system(size: 10.5, weight: .regular))
                             .foregroundStyle(AuroraPalette.textSecondary)
                             .lineLimit(1)
@@ -413,10 +417,10 @@ struct DeclutterTabView: View {
                     .font(.system(size: 20))
                     .foregroundStyle(AuroraPalette.keeperEmerald)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("30-Day iOS Recently Deleted Safety Net")
+                    Text(localizer.t(.recentlyDeletedPledgeTitle))
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(.white)
-                    Text("Every cleaned photo or video goes through Apple’s native confirmation sheet into Recently Deleted.")
+                    Text(localizer.t(.recentlyDeletedPledgeBody))
                         .font(.system(size: 11, weight: .regular))
                         .foregroundStyle(AuroraPalette.textSecondary)
                 }
@@ -427,10 +431,10 @@ struct DeclutterTabView: View {
     private var floatingCleanupDock: some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("\(viewModel.selectedMediaIDs.count) selected")
+                Text("\(viewModel.selectedMediaIDs.count) \(localizer.t(.selectedSuffix))")
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(AuroraPalette.textSecondary)
-                Text("Reclaim \(ByteFormatting.string(fromByteCount: viewModel.selectedMediaBytes))")
+                Text("\(localizer.t(.reclaimPrefix)) \(ByteFormatting.string(fromByteCount: viewModel.selectedMediaBytes))")
                     .font(.system(size: 16, weight: .bold))
                     .foregroundStyle(.white)
             }
@@ -443,7 +447,7 @@ struct DeclutterTabView: View {
                 HStack(spacing: 6) {
                     Image(systemName: "sparkles")
                         .font(.system(size: 13, weight: .bold))
-                    Text("Clean Selected")
+                    Text(localizer.t(.cleanSelectedButton))
                         .font(.system(size: 14, weight: .semibold))
                 }
                 .padding(.horizontal, 18)
@@ -475,6 +479,7 @@ struct DeclutterTabView: View {
 struct CategoryDetailSheet: View {
     @Bindable var viewModel: AppViewModel
     let category: DeclutterCategory
+    @ObservedObject private var localizer = AppLocalizer.shared
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -536,7 +541,7 @@ struct CategoryDetailSheet: View {
                                                 .foregroundStyle(AuroraPalette.keeperEmerald)
                                         }
                                         .buttonStyle(.plain)
-                                        .accessibilityLabel("Keep Protected")
+                                        .accessibilityLabel(localizer.t(.protectButton))
                                     }
                                 }
                             }
@@ -545,17 +550,17 @@ struct CategoryDetailSheet: View {
                     .padding(16)
                 }
             }
-            .navigationTitle(category.title)
+            .navigationTitle(category.localizedTitle(in: localizer.locale))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button("Select All") {
+                    Button(localizer.t(.selectAllButton)) {
                         viewModel.toggleCategorySelection(category)
                     }
                     .foregroundStyle(AppTab.declutter.secondaryAurora)
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Done") { dismiss() }
+                    Button(localizer.t(.doneButton)) { dismiss() }
                         .fontWeight(.semibold)
                 }
             }

@@ -21,8 +21,8 @@ public enum MediaOptimizerError: Error, LocalizedError {
     }
 }
 
-/// Executes on-device hardware HEVC video compression (`AVAssetExportSession`) and Live Photo -> Still image
-/// extraction (`PHAssetResourceManager`) while preserving `creationDate` and `location`.
+/// Executes on-device hardware HEVC video compression (`AVAssetExportSession`), ImageIO oversized photo squeezing,
+/// and Live Photo -> Still image extraction (`PHAssetResourceManager`) while preserving `creationDate` and `location`.
 public final class MediaOptimizerService: @unchecked Sendable {
     public static let shared = MediaOptimizerService()
     private init() {}
@@ -174,6 +174,78 @@ public final class MediaOptimizerService: @unchecked Sendable {
             title: candidate.title,
             beforeBytes: candidate.byteSize,
             afterBytes: afterBytes > 0 ? afterBytes : MediaOptimizerEngine.estimateLivePhotoStillConversion(for: candidate).estimatedAfterBytes,
+            createdAssetIdentifier: placeholderBox.value
+        )
+    }
+
+    /// Squeezes an oversized > 4 MB photo or screenshot `PHAsset` locally via `ImageIO` (`ImageSqueezer`),
+    /// imports the space-efficient HEIC/JPEG copy preserving `creationDate` and `location`, and returns byte metrics.
+    public func squeezePhoto(
+        candidate: MediaCandidate,
+        preset: ImageSqueezePreset
+    ) async throws -> MediaOptimizationOutcome {
+        let fetched = PHAsset.fetchAssets(withLocalIdentifiers: [candidate.id], options: nil)
+        guard let phAsset = fetched.firstObject else {
+            throw MediaOptimizerError.assetNotFound
+        }
+
+        let resources = PHAssetResource.assetResources(for: phAsset)
+        guard let photoResource = resources.first(where: { $0.type == .fullSizePhoto })
+            ?? resources.first(where: { $0.type == .photo })
+        else {
+            throw MediaOptimizerError.primaryPhotoResourceMissing
+        }
+
+        let sourceExt = (photoResource.originalFilename as NSString).pathExtension
+        let safeSourceExt = sourceExt.isEmpty ? "png" : sourceExt
+        let rawTempURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ClearMyiPhone-RawPhoto-\(UUID().uuidString).\(safeSourceExt)")
+        try? FileManager.default.removeItem(at: rawTempURL)
+        defer { try? FileManager.default.removeItem(at: rawTempURL) }
+
+        let reqOptions = PHAssetResourceRequestOptions()
+        reqOptions.isNetworkAccessAllowed = false
+
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            PHAssetResourceManager.default().writeData(
+                for: photoResource,
+                toFile: rawTempURL,
+                options: reqOptions
+            ) { error in
+                if let error {
+                    continuation.resume(throwing: error)
+                } else {
+                    continuation.resume(returning: ())
+                }
+            }
+        }
+
+        let rawData = try Data(contentsOf: rawTempURL)
+        let squeezed = try ImageSqueezer.squeezeImageData(data: rawData, preset: preset)
+
+        let outTempURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ClearMyiPhone-Squeezed-\(UUID().uuidString).\(squeezed.suggestedFileExtension)")
+        try? FileManager.default.removeItem(at: outTempURL)
+        defer { try? FileManager.default.removeItem(at: outTempURL) }
+        try squeezed.data.write(to: outTempURL, options: [.atomic])
+
+        let originalDate = phAsset.creationDate
+        let originalLocation = phAsset.location
+        let placeholderBox = SendableStringBox()
+
+        try await PHPhotoLibrary.shared().performChanges {
+            let creation = PHAssetCreationRequest.forAsset()
+            creation.creationDate = originalDate
+            creation.location = originalLocation
+            creation.addResource(with: .photo, fileURL: outTempURL, options: nil)
+            placeholderBox.value = creation.placeholderForCreatedAsset?.localIdentifier
+        }
+
+        return MediaOptimizationOutcome(
+            id: candidate.id,
+            title: candidate.title,
+            beforeBytes: max(candidate.byteSize, squeezed.beforeBytes),
+            afterBytes: squeezed.afterBytes,
             createdAssetIdentifier: placeholderBox.value
         )
     }

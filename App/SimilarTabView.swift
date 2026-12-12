@@ -3,6 +3,7 @@ import ClearMyiPhoneCore
 
 struct SimilarTabView: View {
     @Bindable var viewModel: AppViewModel
+    @ObservedObject private var localizer = AppLocalizer.shared
 
     var body: some View {
         ZStack {
@@ -11,7 +12,7 @@ struct SimilarTabView: View {
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 16) {
                     TopHeaderBar(
-                        subtitle: "64-Bit Perceptual dHash & Sharpness Ranking",
+                        subtitle: AppTab.similar.localizedHeaderSubtitle(in: localizer.locale),
                         isDemoMode: viewModel.isDemoMode,
                         protectedCount: viewModel.protectedEntries.count,
                         onOpenVault: { viewModel.isVaultSheetPresented = true }
@@ -63,7 +64,7 @@ struct SimilarTabView: View {
                         Image(systemName: "sparkles.tv.fill")
                             .font(.system(size: 11, weight: .bold))
                             .foregroundStyle(AppTab.similar.secondaryAurora)
-                        Text("PERCEPTUAL CLUSTERS")
+                        Text(localizer.t(.perceptualClustersEyebrow))
                             .font(.system(size: 11, weight: .bold))
                             .tracking(0.9)
                             .foregroundStyle(AuroraPalette.textSecondary)
@@ -73,7 +74,7 @@ struct SimilarTabView: View {
                         .font(.system(size: 32, weight: .bold))
                         .foregroundStyle(AppTab.similar.heroMetricGradient)
 
-                    Text("\(viewModel.report.clusters.count) burst groups · Best Shot always kept untouched")
+                    Text("\(viewModel.report.clusters.count) \(localizer.t(.burstGroupsSummary))")
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(.white.opacity(0.84))
                 }
@@ -81,7 +82,7 @@ struct SimilarTabView: View {
                 Spacer()
 
                 VStack(alignment: .trailing, spacing: 6) {
-                    Label("Best Kept", systemImage: "crown.fill")
+                    Label(localizer.t(.bestKeptBadge), systemImage: "crown.fill")
                         .font(.system(size: 11, weight: .bold))
                         .padding(.horizontal, 9)
                         .padding(.vertical, 5)
@@ -103,18 +104,18 @@ struct SimilarTabView: View {
                 Image(systemName: "checkmark.seal.fill")
                     .font(.system(size: 30))
                     .foregroundStyle(AuroraPalette.keeperEmerald)
-                Text("No Redundant Bursts Detected")
+                Text(localizer.t(.noRedundantBurstsTitle))
                     .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(.white)
                 Text(viewModel.hasCompletedInitialScan
-                     ? "Every photo in your library has a distinct perceptual signature."
-                     : "Run a Smart Scan or load the Demo Library to inspect side-by-side Best Shot comparisons.")
+                     ? localizer.t(.noRedundantBurstsScannedBody)
+                     : localizer.t(.noRedundantBurstsInitialBody))
                     .font(.system(size: 13))
                     .foregroundStyle(AuroraPalette.textSecondary)
                     .multilineTextAlignment(.center)
 
                 if !viewModel.hasCompletedInitialScan {
-                    Button("Try Demo Library") {
+                    Button(localizer.t(.tryDemoLibraryButton)) {
                         viewModel.enableDemoMode()
                     }
                     .font(.system(size: 13, weight: .semibold))
@@ -142,7 +143,7 @@ struct SimilarTabView: View {
                             .foregroundStyle(AuroraPalette.textSecondary)
                     }
                     Spacer()
-                    Text("Save \(cluster.formattedReclaimable)")
+                    Text("\(localizer.t(.reclaimPrefix)) \(cluster.formattedReclaimable)")
                         .font(.system(size: 12, weight: .bold))
                         .padding(.horizontal, 9)
                         .padding(.vertical, 4)
@@ -150,7 +151,6 @@ struct SimilarTabView: View {
                         .foregroundStyle(AppTab.similar.secondaryAurora)
                 }
 
-                // Side-by-side comparison strip: Best Shot (Kept) on left + Redundant duplicates on right
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 10) {
                         bestShotCard(cluster.bestShot)
@@ -180,8 +180,9 @@ struct SimilarTabView: View {
                 HStack(spacing: 4) {
                     Image(systemName: "crown.fill")
                         .font(.system(size: 9, weight: .bold))
-                    Text("Best Shot · Kept")
+                    Text(localizer.t(.bestShotKeptBadge))
                         .font(.system(size: 10, weight: .bold))
+                        .lineLimit(1)
                 }
                 .padding(.horizontal, 7)
                 .padding(.vertical, 3.5)
@@ -220,7 +221,7 @@ struct SimilarTabView: View {
 
                 VStack {
                     HStack {
-                        Text("\(similarityPercent)% Match")
+                        Text("\(similarityPercent)%")
                             .font(.system(size: 9, weight: .bold))
                             .padding(.horizontal, 6)
                             .padding(.vertical, 3)
@@ -262,7 +263,7 @@ struct SimilarTabView: View {
                                 .foregroundStyle(AuroraPalette.keeperEmerald)
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel("Protect Photo")
+                        .accessibilityLabel(localizer.t(.protectButton))
                     }
                 }
                 .padding(7)
@@ -274,7 +275,7 @@ struct SimilarTabView: View {
                     .font(.system(size: 11, weight: .regular))
                     .foregroundStyle(AuroraPalette.textSecondary)
                 Spacer()
-                Text(isSelected ? "Remove" : "Keep")
+                Text(isSelected ? localizer.t(.removeButton) : localizer.t(.keepLabel))
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(isSelected ? AppTab.similar.secondaryAurora : AuroraPalette.textMuted)
             }
@@ -285,10 +286,10 @@ struct SimilarTabView: View {
     private var similarCleanupBar: some View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
-                Text("\(selectedClusterCopiesCount) redundant burst copies")
+                Text("\(selectedClusterCopiesCount) \(localizer.t(.selectedSuffix))")
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(AuroraPalette.textSecondary)
-                Text("Reclaim \(ByteFormatting.string(fromByteCount: selectedClusterBytes))")
+                Text("\(localizer.t(.reclaimPrefix)) \(ByteFormatting.string(fromByteCount: selectedClusterBytes))")
                     .font(.system(size: 16, weight: .bold))
                     .foregroundStyle(.white)
             }
@@ -301,7 +302,7 @@ struct SimilarTabView: View {
                 HStack(spacing: 6) {
                     Image(systemName: "trash")
                         .font(.system(size: 13, weight: .bold))
-                    Text("Clean Copies")
+                    Text(localizer.t(.cleanCopiesButton))
                         .font(.system(size: 14, weight: .semibold))
                 }
                 .padding(.horizontal, 16)

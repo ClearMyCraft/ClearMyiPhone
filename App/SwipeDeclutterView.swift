@@ -4,6 +4,7 @@ import ClearMyiPhoneCore
 
 struct SwipeDeclutterView: View {
     @Bindable var viewModel: AppViewModel
+    @ObservedObject private var localizer = AppLocalizer.shared
     @Environment(\.dismiss) private var dismiss
 
     @State private var dragOffset: CGSize = .zero
@@ -36,7 +37,7 @@ struct SwipeDeclutterView: View {
                 .padding(.top, 8)
                 .padding(.bottom, 16)
             }
-            .navigationTitle("Swipe Declutter")
+            .navigationTitle(localizer.t(.swipeDeclutterTitle))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -45,7 +46,7 @@ struct SwipeDeclutterView: View {
                     } label: {
                         HStack(spacing: 4) {
                             Image(systemName: "arrow.uturn.backward.circle.fill")
-                            Text("Undo")
+                            Text(localizer.t(.undoButton))
                         }
                         .font(.system(size: 14, weight: .semibold))
                     }
@@ -53,7 +54,7 @@ struct SwipeDeclutterView: View {
                     .foregroundStyle(viewModel.swipeEngine.canUndo ? AppTab.declutter.secondaryAurora : Color.white.opacity(0.32))
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Done") { dismiss() }
+                    Button(localizer.t(.doneButton)) { dismiss() }
                         .fontWeight(.semibold)
                 }
             }
@@ -107,7 +108,7 @@ struct SwipeDeclutterView: View {
         GlassBentoCard(cornerRadius: 16, padding: 12) {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("STAGED SAVINGS")
+                    Text(localizer.t(.stagedSavingsEyebrow))
                         .font(.system(size: 10, weight: .bold))
                         .tracking(0.8)
                         .foregroundStyle(AuroraPalette.textMuted)
@@ -284,10 +285,10 @@ struct SwipeDeclutterView: View {
                 Image(systemName: "sparkles")
                     .font(.system(size: 32, weight: .bold))
                     .foregroundStyle(AuroraPalette.keeperEmerald)
-                Text("Deck Complete!")
+                Text(localizer.t(.deckCompleteTitle))
                     .font(.system(size: 18, weight: .bold))
                     .foregroundStyle(.white)
-                Text("Switch filter pills above or tap Undo to revisit your last swipe decision.")
+                Text(localizer.t(.deckCompleteBody))
                     .font(.system(size: 13))
                     .foregroundStyle(AuroraPalette.textSecondary)
                     .multilineTextAlignment(.center)
@@ -306,7 +307,7 @@ struct SwipeDeclutterView: View {
             } label: {
                 HStack(spacing: 6) {
                     Image(systemName: "trash.fill")
-                    Text("Stage Trash")
+                    Text(localizer.t(.stageTrashButton))
                 }
                 .font(.system(size: 14, weight: .semibold))
                 .padding(.horizontal, 18)
@@ -324,7 +325,7 @@ struct SwipeDeclutterView: View {
                 }
             } label: {
                 HStack(spacing: 6) {
-                    Text("Keep Photo")
+                    Text(localizer.t(.keepPhotoButton))
                     Image(systemName: "heart.fill")
                 }
                 .font(.system(size: 14, weight: .semibold))
@@ -345,14 +346,14 @@ struct SwipeDeclutterView: View {
         } label: {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Move \(viewModel.swipeEngine.stagedTrashCount) Staged to Trash")
+                    Text("\(localizer.t(.moveStagedToTrashButton)) (\(viewModel.swipeEngine.stagedTrashCount))")
                         .font(.system(size: 14, weight: .bold))
-                    Text("30-day iOS Recently Deleted recovery")
+                    Text(localizer.t(.recentlyDeletedRecoverySub))
                         .font(.system(size: 11, weight: .regular))
                         .opacity(0.85)
                 }
                 Spacer()
-                Text("Reclaim \(ByteFormatting.string(fromByteCount: viewModel.swipeEngine.stagedSavingsBytes))")
+                Text("\(localizer.t(.reclaimPrefix)) \(ByteFormatting.string(fromByteCount: viewModel.swipeEngine.stagedSavingsBytes))")
                     .font(.system(size: 13, weight: .bold))
                     .padding(.horizontal, 11)
                     .padding(.vertical, 6)

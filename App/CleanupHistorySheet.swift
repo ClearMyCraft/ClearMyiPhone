@@ -3,6 +3,7 @@ import ClearMyiPhoneCore
 
 struct CleanupHistorySheet: View {
     @Bindable var viewModel: AppViewModel
+    @ObservedObject private var localizer = AppLocalizer.shared
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -25,7 +26,7 @@ struct CleanupHistorySheet: View {
                     .padding(18)
                 }
             }
-            .navigationTitle("Cleanup History & Recovery")
+            .navigationTitle(localizer.t(.cleanupHistorySheetTitle))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -33,7 +34,7 @@ struct CleanupHistorySheet: View {
                         ShareLink(item: logURL) {
                             HStack(spacing: 4) {
                                 Image(systemName: "square.and.arrow.up")
-                                Text("Export .txt")
+                                Text(localizer.t(.exportTxtButton))
                             }
                             .font(.system(size: 13, weight: .semibold))
                             .foregroundStyle(AppTab.health.secondaryAurora)
@@ -41,7 +42,7 @@ struct CleanupHistorySheet: View {
                     }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Done") { dismiss() }
+                    Button(localizer.t(.doneButton)) { dismiss() }
                         .fontWeight(.semibold)
                 }
             }
@@ -163,7 +164,7 @@ struct CleanupHistorySheet: View {
                         } label: {
                             HStack(spacing: 4) {
                                 Image(systemName: "arrow.uturn.backward")
-                                Text("Restore Files")
+                                Text(localizer.t(.restoreFilesButton))
                             }
                             .font(.system(size: 11, weight: .bold))
                             .padding(.horizontal, 11)

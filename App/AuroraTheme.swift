@@ -20,6 +20,26 @@ public enum AppTab: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
+    public func localizedTitle(in locale: AppLocale) -> String {
+        switch self {
+        case .declutter: return AppLocalizer.string(.tabDeclutter, locale: locale)
+        case .similar: return AppLocalizer.string(.tabSimilar, locale: locale)
+        case .files: return AppLocalizer.string(.tabFiles, locale: locale)
+        case .shield: return AppLocalizer.string(.tabShield, locale: locale)
+        case .health: return AppLocalizer.string(.tabHealth, locale: locale)
+        }
+    }
+
+    public func localizedHeaderSubtitle(in locale: AppLocale) -> String {
+        switch self {
+        case .declutter: return AppLocalizer.string(.headerSubtitleDeclutter, locale: locale)
+        case .similar: return AppLocalizer.string(.headerSubtitleSimilar, locale: locale)
+        case .files: return AppLocalizer.string(.headerSubtitleFiles, locale: locale)
+        case .shield: return AppLocalizer.string(.headerSubtitleShield, locale: locale)
+        case .health: return AppLocalizer.string(.headerSubtitleHealth, locale: locale)
+        }
+    }
+
     public var symbolName: String {
         switch self {
         case .declutter: return "sparkles.rectangle.stack.fill"
@@ -186,6 +206,7 @@ public struct TopHeaderBar: View {
     let protectedCount: Int
     var onOpenHistory: (() -> Void)? = nil
     let onOpenVault: () -> Void
+    @ObservedObject private var localizer = AppLocalizer.shared
 
     public var body: some View {
         HStack(spacing: 8) {
@@ -199,7 +220,7 @@ public struct TopHeaderBar: View {
                         .foregroundStyle(.white)
 
                     if isDemoMode {
-                        Text("DEMO")
+                        Text(localizer.t(.demoBadge))
                             .font(.system(size: 10, weight: .bold))
                             .tracking(0.6)
                             .padding(.horizontal, 6)
@@ -227,7 +248,7 @@ public struct TopHeaderBar: View {
                         .overlay(Circle().strokeBorder(Color.white.opacity(0.18), lineWidth: 0.8))
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Cleanup History & Recovery")
+                .accessibilityLabel(localizer.t(.cleanupHistorySheetTitle))
             }
 
             Button(action: onOpenVault) {
@@ -235,7 +256,7 @@ public struct TopHeaderBar: View {
                     Image(systemName: "lock.shield.fill")
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(AuroraPalette.keeperEmerald)
-                    Text(protectedCount > 0 ? "\(protectedCount)" : "Vault")
+                    Text(protectedCount > 0 ? "\(protectedCount)" : localizer.t(.vaultButton))
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(.white.opacity(0.92))
                 }

@@ -3,6 +3,7 @@ import ClearMyiPhoneCore
 
 struct ProtectedVaultSheet: View {
     @Bindable var viewModel: AppViewModel
+    @ObservedObject private var localizer = AppLocalizer.shared
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -19,11 +20,11 @@ struct ProtectedVaultSheet: View {
                     .padding(18)
                 }
             }
-            .navigationTitle("Protected Vault & Mode")
+            .navigationTitle(localizer.t(.protectedVaultSheetTitle))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Done") { dismiss() }
+                    Button(localizer.t(.doneButton)) { dismiss() }
                         .fontWeight(.semibold)
                 }
             }
@@ -43,7 +44,7 @@ struct ProtectedVaultSheet: View {
                 }
             )) {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("Synthetic Demo Library")
+                    Text(localizer.t(.syntheticDemoLibraryTitle))
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(.white)
                     Text("Preview iPhone 16 Pro findings safely with procedural thumbnails and simulated cleanups.")
@@ -62,7 +63,7 @@ struct ProtectedVaultSheet: View {
                     .font(.system(size: 22))
                     .foregroundStyle(AuroraPalette.keeperEmerald)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Zero Network · 100% On-Device")
+                    Text(localizer.t(.zeroNetworkTitle))
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(.white)
                     Text("ClearMyiPhone contains zero analytics SDKs, zero network requests, and zero cloud photo uploads. Perceptual dHash and Laplacian blur scores run strictly in local memory.")
@@ -75,7 +76,7 @@ struct ProtectedVaultSheet: View {
 
     private var protectedEntriesSection: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Protected Exclusions (\(viewModel.protectedEntries.count))")
+            Text("\(localizer.t(.protectedExclusionsHeader)) (\(viewModel.protectedEntries.count))")
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(.white)
 
@@ -100,7 +101,7 @@ struct ProtectedVaultSheet: View {
                                     .foregroundStyle(AuroraPalette.textSecondary)
                             }
                             Spacer()
-                            Button("Remove") {
+                            Button(localizer.t(.removeButton)) {
                                 viewModel.unprotect(id: entry.id)
                             }
                             .font(.system(size: 12, weight: .semibold))

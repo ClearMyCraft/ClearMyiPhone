@@ -6,11 +6,12 @@
 ClearMyiPhone/
 ├── Package.swift                      # Swift 6 package for ClearMyiPhoneCore & unit tests
 ├── Sources/ClearMyiPhoneCore/         # Pure Swift 6 core (runs on both iOS 17+ and macOS 14+)
+│   ├── AppLocalizer.swift             # 6-language localizer (en, es, de, fr, ja, zh-Hans) & live switcher
 │   ├── Models.swift                   # Sendable value types, byte formatting, safetyReason & cluster models
 │   ├── PerceptualHasher.swift         # 64-bit dHash (9x8 BT.709 luminance) + 2D Laplacian sharpness
 │   ├── PhotoDeclutterEngine.swift     # Union-Find burst clustering, Best Shot ranking & categorization
 │   ├── SwipeDeclutterEngine.swift     # Fast card-swipe state machine, Month buckets, Undo & Staged Savings
-│   ├── MediaOptimizerEngine.swift     # Hardware HEVC compression & Live Photo -> Still savings math
+│   ├── MediaOptimizerEngine.swift     # Hardware HEVC compression, ImageIO photo squeezer & Live -> Still math
 │   ├── CalendarSpamScanner.swift      # Scareware keyword, phishing TLD & rogue subscription detector
 │   ├── ContactsDeclutterEngine.swift  # Phone/email/name normalization, merge preview & .vcf Backup Vault
 │   ├── PrivacyHygieneEngine.swift     # ImageIO EXIF/GPS scrubber, PDFKit cleaner & tracking-URL sanitizer

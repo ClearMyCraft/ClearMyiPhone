@@ -3,37 +3,53 @@ import ClearMyiPhoneCore
 
 struct RootTabView: View {
     @Bindable var viewModel: AppViewModel
+    @ObservedObject private var localizer = AppLocalizer.shared
 
     var body: some View {
         ZStack(alignment: .bottom) {
             TabView(selection: $viewModel.selectedTab) {
                 DeclutterTabView(viewModel: viewModel)
                     .tabItem {
-                        Label(AppTab.declutter.title, systemImage: AppTab.declutter.symbolName)
+                        Label(
+                            AppTab.declutter.localizedTitle(in: localizer.locale),
+                            systemImage: AppTab.declutter.symbolName
+                        )
                     }
                     .tag(AppTab.declutter)
 
                 SimilarTabView(viewModel: viewModel)
                     .tabItem {
-                        Label(AppTab.similar.title, systemImage: AppTab.similar.symbolName)
+                        Label(
+                            AppTab.similar.localizedTitle(in: localizer.locale),
+                            systemImage: AppTab.similar.symbolName
+                        )
                     }
                     .tag(AppTab.similar)
 
                 FilesTabView(viewModel: viewModel)
                     .tabItem {
-                        Label(AppTab.files.title, systemImage: AppTab.files.symbolName)
+                        Label(
+                            AppTab.files.localizedTitle(in: localizer.locale),
+                            systemImage: AppTab.files.symbolName
+                        )
                     }
                     .tag(AppTab.files)
 
                 ShieldTabView(viewModel: viewModel)
                     .tabItem {
-                        Label(AppTab.shield.title, systemImage: AppTab.shield.symbolName)
+                        Label(
+                            AppTab.shield.localizedTitle(in: localizer.locale),
+                            systemImage: AppTab.shield.symbolName
+                        )
                     }
                     .tag(AppTab.shield)
 
                 HealthTabView(viewModel: viewModel)
                     .tabItem {
-                        Label(AppTab.health.title, systemImage: AppTab.health.symbolName)
+                        Label(
+                            AppTab.health.localizedTitle(in: localizer.locale),
+                            systemImage: AppTab.health.symbolName
+                        )
                     }
                     .tag(AppTab.health)
             }
@@ -65,22 +81,27 @@ struct RootTabView: View {
         .animation(.spring(response: 0.35, dampingFraction: 0.82), value: viewModel.toastMessage)
         .sheet(item: $viewModel.activeCategoryDetail) { category in
             CategoryDetailSheet(viewModel: viewModel, category: category)
+                .environment(\.locale, localizer.locale.foundationLocale)
                 .preferredColorScheme(.dark)
         }
         .sheet(isPresented: $viewModel.isSwipeSheetPresented) {
             SwipeDeclutterView(viewModel: viewModel)
+                .environment(\.locale, localizer.locale.foundationLocale)
                 .preferredColorScheme(.dark)
         }
         .sheet(isPresented: $viewModel.isOptimizerSheetPresented) {
             MediaOptimizerSheet(viewModel: viewModel)
+                .environment(\.locale, localizer.locale.foundationLocale)
                 .preferredColorScheme(.dark)
         }
         .sheet(isPresented: $viewModel.isHistorySheetPresented) {
             CleanupHistorySheet(viewModel: viewModel)
+                .environment(\.locale, localizer.locale.foundationLocale)
                 .preferredColorScheme(.dark)
         }
         .sheet(isPresented: $viewModel.isVaultSheetPresented) {
             ProtectedVaultSheet(viewModel: viewModel)
+                .environment(\.locale, localizer.locale.foundationLocale)
                 .preferredColorScheme(.dark)
         }
         .onReceive(NotificationCenter.default.publisher(for: ShortcutRouteCommand.notificationName)) { note in

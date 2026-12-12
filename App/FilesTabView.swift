@@ -4,6 +4,7 @@ import ClearMyiPhoneCore
 
 struct FilesTabView: View {
     @Bindable var viewModel: AppViewModel
+    @ObservedObject private var localizer = AppLocalizer.shared
     @State private var isFolderImporterPresented = false
     @State private var showDeleteConfirmation = false
 
@@ -14,7 +15,7 @@ struct FilesTabView: View {
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 15) {
                     TopHeaderBar(
-                        subtitle: "On My iPhone · Downloads & SHA-256 Deduplicator",
+                        subtitle: AppTab.files.localizedHeaderSubtitle(in: localizer.locale),
                         isDemoMode: viewModel.isDemoMode,
                         protectedCount: viewModel.protectedEntries.count,
                         onOpenHistory: { viewModel.isHistorySheetPresented = true },
@@ -53,15 +54,15 @@ struct FilesTabView: View {
                 viewModel.handlePickedFolder(first)
             }
         }
-        .alert("Remove Selected Files?", isPresented: $showDeleteConfirmation) {
-            Button("Cancel", role: .cancel) {}
-            Button("Remove \(viewModel.selectedFileIDs.count) Files", role: .destructive) {
+        .alert(localizer.t(.removeSelectedFilesAlertTitle), isPresented: $showDeleteConfirmation) {
+            Button(localizer.t(.cancelButton), role: .cancel) {}
+            Button("\(localizer.t(.removeFilesButton)) (\(viewModel.selectedFileIDs.count))", role: .destructive) {
                 viewModel.removeSelectedFiles()
             }
         } message: {
             Text(viewModel.isDemoMode
-                 ? "Demo Mode is active — this safely simulates reclaiming \(ByteFormatting.string(fromByteCount: viewModel.selectedFilesBytes))."
-                 : "Removes \(viewModel.selectedFileIDs.count) selected files (\(ByteFormatting.string(fromByteCount: viewModel.selectedFilesBytes))) from On My iPhone.")
+                 ? "Demo Mode — \(ByteFormatting.string(fromByteCount: viewModel.selectedFilesBytes))"
+                 : "\(viewModel.selectedFileIDs.count) · \(ByteFormatting.string(fromByteCount: viewModel.selectedFilesBytes))")
         }
     }
 
@@ -74,7 +75,7 @@ struct FilesTabView: View {
                             Image(systemName: "externaldrive.fill.badge.timemachine")
                                 .font(.system(size: 11, weight: .bold))
                                 .foregroundStyle(AppTab.files.secondaryAurora)
-                            Text("DOWNLOADS & ARCHIVES")
+                            Text(localizer.t(.downloadsArchivesEyebrow))
                                 .font(.system(size: 11, weight: .bold))
                                 .tracking(0.9)
                                 .foregroundStyle(AuroraPalette.textSecondary)
@@ -85,8 +86,8 @@ struct FilesTabView: View {
                             .foregroundStyle(AppTab.files.heroMetricGradient)
 
                         Text(viewModel.scannedFolderLabels.isEmpty
-                             ? "Pick Downloads or any On My iPhone folder"
-                             : "Scanned: \(viewModel.scannedFolderLabels.joined(separator: " · "))")
+                             ? localizer.t(.pickDownloadsHint)
+                             : viewModel.scannedFolderLabels.joined(separator: " · "))
                             .font(.system(size: 12, weight: .medium))
                             .foregroundStyle(.white.opacity(0.84))
                             .lineLimit(1)
@@ -100,7 +101,7 @@ struct FilesTabView: View {
                         HStack(spacing: 5) {
                             Image(systemName: "folder.badge.plus")
                                 .font(.system(size: 13, weight: .semibold))
-                            Text("Pick Folder")
+                            Text(localizer.t(.pickFolderButton))
                                 .font(.system(size: 12, weight: .semibold))
                         }
                         .padding(.horizontal, 12)
@@ -111,14 +112,14 @@ struct FilesTabView: View {
                     .buttonStyle(.plain)
                 }
 
-                HStack(spacing: 14) {
+                HStack(spacing: 10) {
                     statChip(
                         icon: "doc.on.doc.fill",
-                        text: "\(viewModel.fileItems.filter { $0.reasons.contains(.exactDuplicate) }.count) exact SHA-256 dupes"
+                        text: "\(viewModel.fileItems.filter { $0.reasons.contains(.exactDuplicate) }.count) \(localizer.t(.filterDuplicates))"
                     )
                     statChip(
-                        icon: "clock.arrow.circlepath",
-                        text: "\(viewModel.fileItems.filter { $0.reasons.contains(.staleDownload) }.count) stale >= 60d"
+                        icon: "photo.badge.arrow.down.fill",
+                        text: "\(viewModel.oversizedImageFileItems.count) \(localizer.t(.filterOversizedImages))"
                     )
                 }
             }
@@ -133,6 +134,7 @@ struct FilesTabView: View {
             Text(text)
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(AuroraPalette.textSecondary)
+                .lineLimit(1)
         }
         .padding(.horizontal, 9)
         .padding(.vertical, 5)
@@ -147,7 +149,7 @@ struct FilesTabView: View {
                     Button {
                         viewModel.fileFilter = option
                     } label: {
-                        Text(option.rawValue)
+                        Text(option.localizedTitle(in: localizer.locale))
                             .font(.system(size: 12, weight: active ? .semibold : .medium))
                             .padding(.horizontal, 12)
                             .padding(.vertical, 7)
@@ -175,10 +177,10 @@ struct FilesTabView: View {
                 Image(systemName: "folder.badge.questionmark")
                     .font(.system(size: 28))
                     .foregroundStyle(AppTab.files.secondaryAurora)
-                Text("No Matching File Clutter")
+                Text(localizer.t(.noMatchingFilesTitle))
                     .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(.white)
-                Text("Tap Pick Folder to grant security-scoped access to On My iPhone → Downloads, or try the Demo Library.")
+                Text(localizer.t(.noMatchingFilesBody))
                     .font(.system(size: 13))
                     .foregroundStyle(AuroraPalette.textSecondary)
                     .multilineTextAlignment(.center)
@@ -229,7 +231,7 @@ struct FilesTabView: View {
                             Image(systemName: "equal.circle.fill")
                                 .font(.system(size: 10))
                                 .foregroundStyle(AppTab.files.secondaryAurora)
-                            Text("Exact copy of \(orig) (original kept)")
+                            Text("SHA-256 = \(orig)")
                                 .font(.system(size: 11, weight: .medium))
                                 .foregroundStyle(AppTab.files.secondaryAurora)
                                 .lineLimit(1)
@@ -237,20 +239,21 @@ struct FilesTabView: View {
                     }
 
                     HStack(spacing: 6) {
-                        ForEach(sortedReasons, id: \.rawValue) { reason in
-                            Text(reason.badgeTitle)
+                        ForEach(sortedReasons.prefix(2), id: \.rawValue) { reason in
+                            Text(reason.localizedBadgeTitle(in: localizer.locale))
                                 .font(.system(size: 10, weight: .semibold))
+                                .lineLimit(1)
                                 .padding(.horizontal, 7)
                                 .padding(.vertical, 3)
                                 .background(
                                     Capsule().fill(
-                                        reason == .exactDuplicate
+                                        reason == .exactDuplicate || reason == .oversizedImage
                                             ? AppTab.files.primaryAurora.opacity(0.22)
                                             : Color.white.opacity(0.08)
                                     )
                                 )
                                 .foregroundStyle(
-                                    reason == .exactDuplicate
+                                    reason == .exactDuplicate || reason == .oversizedImage
                                         ? AppTab.files.secondaryAurora
                                         : AuroraPalette.textSecondary
                                 )
@@ -258,12 +261,29 @@ struct FilesTabView: View {
 
                         Spacer()
 
+                        if item.isCompressibleImage {
+                            Button {
+                                viewModel.squeezeFileClutterImage(item)
+                            } label: {
+                                HStack(spacing: 3) {
+                                    Image(systemName: "photo.badge.arrow.down.fill")
+                                    Text(localizer.t(.squeezeButton))
+                                }
+                                .font(.system(size: 10, weight: .bold))
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 3.5)
+                                .background(Capsule().fill(AppTab.files.accentGradient))
+                                .foregroundStyle(.white)
+                            }
+                            .buttonStyle(.plain)
+                        }
+
                         Button {
                             viewModel.protectFile(item)
                         } label: {
                             HStack(spacing: 3) {
                                 Image(systemName: "lock.shield")
-                                Text("Protect")
+                                Text(localizer.t(.protectButton))
                             }
                             .font(.system(size: 10, weight: .semibold))
                             .foregroundStyle(AuroraPalette.keeperEmerald)
@@ -275,7 +295,7 @@ struct FilesTabView: View {
                         Image(systemName: "checkmark.shield.fill")
                             .font(.system(size: 9.5, weight: .semibold))
                             .foregroundStyle(AuroraPalette.keeperEmerald)
-                        Text("Why safe: \(item.primaryReason.safetyReason)")
+                        Text("\(localizer.t(.whySafePrefix)) \(item.primaryReason.localizedSafetyReason(in: localizer.locale))")
                             .font(.system(size: 10.5))
                             .foregroundStyle(AuroraPalette.textMuted)
                             .lineLimit(1)
@@ -288,10 +308,10 @@ struct FilesTabView: View {
     private var filesCleanupDock: some View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
-                Text("\(viewModel.selectedFileIDs.count) files selected")
+                Text("\(viewModel.selectedFileIDs.count) \(localizer.t(.selectedSuffix))")
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(AuroraPalette.textSecondary)
-                Text("Reclaim \(ByteFormatting.string(fromByteCount: viewModel.selectedFilesBytes))")
+                Text("\(localizer.t(.reclaimPrefix)) \(ByteFormatting.string(fromByteCount: viewModel.selectedFilesBytes))")
                     .font(.system(size: 16, weight: .bold))
                     .foregroundStyle(.white)
             }
@@ -304,7 +324,7 @@ struct FilesTabView: View {
                 HStack(spacing: 6) {
                     Image(systemName: "trash.fill")
                         .font(.system(size: 13, weight: .bold))
-                    Text("Remove Files")
+                    Text(localizer.t(.removeFilesButton))
                         .font(.system(size: 14, weight: .semibold))
                 }
                 .padding(.horizontal, 16)

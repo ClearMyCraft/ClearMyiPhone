@@ -1,16 +1,28 @@
 import SwiftUI
+import UniformTypeIdentifiers
 import ClearMyiPhoneCore
 
 struct MediaOptimizerSheet: View {
     @Bindable var viewModel: AppViewModel
+    @ObservedObject private var localizer = AppLocalizer.shared
     @Environment(\.dismiss) private var dismiss
     @State private var mode: OptimizerMode = .videoCompressor
+    @State private var isImageFileImporterPresented = false
 
     enum OptimizerMode: String, CaseIterable, Identifiable {
-        case videoCompressor = "HEVC Video Compressor"
-        case liveToStill = "Live Photo → Still"
+        case videoCompressor
+        case photoSqueezer
+        case liveToStill
 
         var id: String { rawValue }
+
+        func localizedTitle(in locale: AppLocale) -> String {
+            switch self {
+            case .videoCompressor: return AppLocalizer.string(.modeVideoCompressor, locale: locale)
+            case .photoSqueezer: return AppLocalizer.string(.modePhotoSqueezer, locale: locale)
+            case .liveToStill: return AppLocalizer.string(.modeLiveToStill, locale: locale)
+            }
+        }
     }
 
     var body: some View {
@@ -28,9 +40,12 @@ struct MediaOptimizerSheet: View {
                             progressBanner
                         }
 
-                        if mode == .videoCompressor {
+                        switch mode {
+                        case .videoCompressor:
                             videoListSection
-                        } else {
+                        case .photoSqueezer:
+                            photoSqueezerSection
+                        case .liveToStill:
                             livePhotoBatchSection
                         }
 
@@ -41,28 +56,40 @@ struct MediaOptimizerSheet: View {
                     .padding(18)
                 }
             }
-            .navigationTitle("Media Optimizer")
+            .navigationTitle(localizer.t(.mediaOptimizerTitle))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Done") { dismiss() }
+                    Button(localizer.t(.doneButton)) { dismiss() }
                         .fontWeight(.semibold)
                 }
+            }
+        }
+        .fileImporter(
+            isPresented: $isImageFileImporterPresented,
+            allowedContentTypes: [.image],
+            allowsMultipleSelection: false
+        ) { result in
+            if case .success(let urls) = result, let first = urls.first {
+                viewModel.squeezePickedImageFile(first)
             }
         }
     }
 
     private var modePicker: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 7) {
             ForEach(OptimizerMode.allCases) { item in
                 let active = mode == item
                 Button {
                     mode = item
                 } label: {
-                    Text(item.rawValue)
-                        .font(.system(size: 13, weight: active ? .semibold : .medium))
+                    Text(item.localizedTitle(in: localizer.locale))
+                        .font(.system(size: 12.5, weight: active ? .semibold : .medium))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 9)
+                        .padding(.horizontal, 6)
                         .background(
                             RoundedRectangle(cornerRadius: 12, style: .continuous)
                                 .fill(active ? AnyShapeStyle(AppTab.declutter.accentGradient) : AnyShapeStyle(Color.white.opacity(0.07)))
@@ -75,29 +102,65 @@ struct MediaOptimizerSheet: View {
     }
 
     private var summaryHeroCard: some View {
-        let estBytes = mode == .videoCompressor
-            ? MediaOptimizerEngine.totalEstimatedVideoSavings(
-                videos: viewModel.report.largeVideos,
-                preset: viewModel.selectedCompressionPreset
-            )
-            : MediaOptimizerEngine.totalEstimatedLivePhotoSavings(
-                livePhotos: viewModel.report.livePhotos
-            )
+        let estBytes: Int64 = {
+            switch mode {
+            case .videoCompressor:
+                return MediaOptimizerEngine.totalEstimatedVideoSavings(
+                    videos: viewModel.report.largeVideos,
+                    preset: viewModel.selectedCompressionPreset
+                )
+            case .photoSqueezer:
+                let photoSave = ImageSqueezer.totalEstimatedPhotoSavings(
+                    photos: viewModel.oversizedPhotoCandidates,
+                    preset: viewModel.selectedPhotoSqueezePreset
+                )
+                let fileSave = ImageSqueezer.totalEstimatedImageFileSavings(
+                    files: viewModel.fileItems,
+                    preset: viewModel.selectedPhotoSqueezePreset
+                )
+                return photoSave + fileSave
+            case .liveToStill:
+                return MediaOptimizerEngine.totalEstimatedLivePhotoSavings(
+                    livePhotos: viewModel.report.livePhotos
+                )
+            }
+        }()
+
+        let eyebrowText: String = {
+            switch mode {
+            case .videoCompressor: return localizer.t(.hevcEncoderEyebrow)
+            case .photoSqueezer: return localizer.t(.photoSqueezerEyebrow)
+            case .liveToStill: return localizer.t(.stillExtractorEyebrow)
+            }
+        }()
+
+        let eyebrowIcon: String = {
+            switch mode {
+            case .videoCompressor: return "cpu.fill"
+            case .photoSqueezer: return "photo.badge.arrow.down.fill"
+            case .liveToStill: return "livephoto.slash"
+            }
+        }()
+
+        let bodyText: String = {
+            switch mode {
+            case .videoCompressor: return localizer.t(.hevcHeroBody)
+            case .photoSqueezer: return localizer.t(.photoSqueezerHeroBody)
+            case .liveToStill: return localizer.t(.liveStillHeroBody)
+            }
+        }()
 
         return GlassBentoCard(cornerRadius: 20, padding: 16, tint: Color(red: 0.98, green: 0.56, blue: 0.24)) {
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
-                    Label(
-                        mode == .videoCompressor ? "HARDWARE HEVC ENCODER" : "FULL-RES STILL EXTRACTOR",
-                        systemImage: mode == .videoCompressor ? "cpu.fill" : "livephoto.slash"
-                    )
-                    .font(.system(size: 11, weight: .bold))
-                    .tracking(0.8)
-                    .foregroundStyle(Color(red: 0.98, green: 0.66, blue: 0.28))
+                    Label(eyebrowText, systemImage: eyebrowIcon)
+                        .font(.system(size: 11, weight: .bold))
+                        .tracking(0.8)
+                        .foregroundStyle(Color(red: 0.98, green: 0.66, blue: 0.28))
 
                     Spacer()
 
-                    Text("Preserves Date & GPS")
+                    Text(localizer.t(.preservesDateAndGPS))
                         .font(.system(size: 10, weight: .bold))
                         .padding(.horizontal, 8)
                         .padding(.vertical, 3)
@@ -105,13 +168,11 @@ struct MediaOptimizerSheet: View {
                         .foregroundStyle(AuroraPalette.keeperEmerald)
                 }
 
-                Text("Save ~\(ByteFormatting.string(fromByteCount: estBytes))")
+                Text("~\(ByteFormatting.string(fromByteCount: estBytes))")
                     .font(.system(size: 30, weight: .bold))
                     .foregroundStyle(.white)
 
-                Text(mode == .videoCompressor
-                     ? "Re-encodes heavy 4K60/ProRes clips locally on Apple Silicon without uploading a single frame."
-                     : "Extracts the crisp full-resolution still photo via PHAssetResourceManager and queues heavy motion loops for Recently Deleted.")
+                Text(bodyText)
                     .font(.system(size: 12))
                     .foregroundStyle(AuroraPalette.textSecondary)
             }
@@ -122,7 +183,7 @@ struct MediaOptimizerSheet: View {
         GlassBentoCard(cornerRadius: 18, padding: 14) {
             VStack(alignment: .leading, spacing: 12) {
                 if mode == .videoCompressor {
-                    Text("HEVC Compression Preset")
+                    Text(localizer.t(.hevcPresetHeader))
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(.white)
 
@@ -136,10 +197,39 @@ struct MediaOptimizerSheet: View {
                                     .font(.system(size: 17, weight: .semibold))
                                     .foregroundStyle(selected ? AppTab.declutter.secondaryAurora : Color.white.opacity(0.35))
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(preset.title)
+                                    Text(preset.localizedTitle(in: localizer.locale))
                                         .font(.system(size: 13, weight: .semibold))
                                         .foregroundStyle(.white)
-                                    Text(preset.subtitle)
+                                    Text(preset.localizedSubtitle(in: localizer.locale))
+                                        .font(.system(size: 11))
+                                        .foregroundStyle(AuroraPalette.textSecondary)
+                                }
+                                Spacer()
+                            }
+                        }
+                        .buttonStyle(.plain)
+                    }
+
+                    Divider().overlay(Color.white.opacity(0.10))
+                } else if mode == .photoSqueezer {
+                    Text(localizer.t(.photoSqueezePresetHeader))
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(.white)
+
+                    ForEach(ImageSqueezePreset.allCases) { preset in
+                        let selected = viewModel.selectedPhotoSqueezePreset == preset
+                        Button {
+                            viewModel.selectedPhotoSqueezePreset = preset
+                        } label: {
+                            HStack(spacing: 10) {
+                                Image(systemName: selected ? "largecircle.fill.circle" : "circle")
+                                    .font(.system(size: 17, weight: .semibold))
+                                    .foregroundStyle(selected ? AppTab.declutter.secondaryAurora : Color.white.opacity(0.35))
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(preset.localizedTitle(in: localizer.locale))
+                                        .font(.system(size: 13, weight: .semibold))
+                                        .foregroundStyle(.white)
+                                    Text(preset.localizedSubtitle(in: localizer.locale))
                                         .font(.system(size: 11))
                                         .foregroundStyle(AuroraPalette.textSecondary)
                                 }
@@ -154,10 +244,10 @@ struct MediaOptimizerSheet: View {
 
                 Toggle(isOn: $viewModel.stageOriginalsForTrashAfterOptimize) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Move Oversized Originals to Recently Deleted")
+                        Text(localizer.t(.moveOriginalsToggleTitle))
                             .font(.system(size: 13, weight: .semibold))
                             .foregroundStyle(.white)
-                        Text("Originals stay recoverable for 30 days in iOS Recently Deleted.")
+                        Text(localizer.t(.moveOriginalsToggleBody))
                             .font(.system(size: 11))
                             .foregroundStyle(AuroraPalette.textSecondary)
                     }
@@ -181,13 +271,13 @@ struct MediaOptimizerSheet: View {
 
     private var videoListSection: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Oversized Videos (\(viewModel.report.largeVideos.count))")
+            Text("\(localizer.t(.oversizedVideosHeader)) (\(viewModel.report.largeVideos.count))")
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(.white)
 
             if viewModel.report.largeVideos.isEmpty {
                 GlassBentoCard(cornerRadius: 16, padding: 16) {
-                    Text("No oversized videos pending compression.")
+                    Text(localizer.t(.noOversizedVideos))
                         .font(.system(size: 13))
                         .foregroundStyle(AuroraPalette.textSecondary)
                 }
@@ -229,7 +319,7 @@ struct MediaOptimizerSheet: View {
                             Button {
                                 Task { await viewModel.compressVideoCandidate(video) }
                             } label: {
-                                Text("Compress")
+                                Text(localizer.t(.compressButton))
                                     .font(.system(size: 12, weight: .semibold))
                                     .padding(.horizontal, 12)
                                     .padding(.vertical, 8)
@@ -245,11 +335,169 @@ struct MediaOptimizerSheet: View {
         }
     }
 
+    private var photoSqueezerSection: some View {
+        let photos = viewModel.oversizedPhotoCandidates
+        let imageFiles = viewModel.oversizedImageFileItems
+
+        return VStack(alignment: .leading, spacing: 14) {
+            Button {
+                isImageFileImporterPresented = true
+            } label: {
+                HStack(spacing: 7) {
+                    Image(systemName: "folder.badge.gearshape")
+                        .font(.system(size: 13, weight: .semibold))
+                    Text(localizer.t(.squeezeImageFileButton))
+                        .font(.system(size: 13, weight: .semibold))
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(AuroraPalette.textMuted)
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 11)
+                .background(
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .fill(Color.white.opacity(0.08))
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .strokeBorder(Color.white.opacity(0.16), lineWidth: 0.8)
+                )
+                .foregroundStyle(.white)
+            }
+            .buttonStyle(.plain)
+
+            if !imageFiles.isEmpty {
+                VStack(alignment: .leading, spacing: 9) {
+                    Text("\(localizer.t(.oversizedImageFilesHeader)) (\(imageFiles.count))")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(.white)
+
+                    ForEach(imageFiles) { fileItem in
+                        let est = ImageSqueezer.estimateFileSqueeze(
+                            for: fileItem,
+                            preset: viewModel.selectedPhotoSqueezePreset
+                        )
+                        GlassBentoCard(cornerRadius: 16, padding: 12) {
+                            HStack(spacing: 11) {
+                                Image(systemName: "doc.richtext.fill")
+                                    .font(.system(size: 20, weight: .semibold))
+                                    .foregroundStyle(AppTab.files.secondaryAurora)
+                                    .frame(width: 38, height: 38)
+                                    .background(
+                                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                            .fill(AppTab.files.primaryAurora.opacity(0.18))
+                                    )
+
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(fileItem.fileName)
+                                        .font(.system(size: 13.5, weight: .semibold))
+                                        .foregroundStyle(.white)
+                                        .lineLimit(1)
+                                    Text("\(ByteFormatting.string(fromByteCount: est.beforeBytes)) → ~\(ByteFormatting.string(fromByteCount: est.estimatedAfterBytes)) (-\(est.savingsPercent)%)")
+                                        .font(.system(size: 11.5, weight: .semibold))
+                                        .foregroundStyle(AuroraPalette.keeperEmerald)
+                                }
+
+                                Spacer()
+
+                                Button {
+                                    viewModel.squeezeFileClutterImage(fileItem)
+                                } label: {
+                                    Text(localizer.t(.squeezeButton))
+                                        .font(.system(size: 12, weight: .semibold))
+                                        .padding(.horizontal, 12)
+                                        .padding(.vertical, 7)
+                                        .background(Capsule().fill(AppTab.declutter.accentGradient))
+                                        .foregroundStyle(.white)
+                                }
+                                .buttonStyle(.plain)
+                                .disabled(viewModel.isOptimizingMedia)
+                            }
+                        }
+                    }
+                }
+            }
+
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    Text("\(localizer.t(.oversizedPhotosHeader)) (\(photos.count))")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(.white)
+                    Spacer()
+                    if !photos.isEmpty {
+                        Button {
+                            Task { await viewModel.batchSqueezePhotos(photos) }
+                        } label: {
+                            HStack(spacing: 5) {
+                                Image(systemName: "sparkles")
+                                Text("\(localizer.t(.squeezeAllButton)) (\(photos.count))")
+                            }
+                            .font(.system(size: 12, weight: .semibold))
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 7)
+                            .background(Capsule().fill(AppTab.declutter.accentGradient))
+                            .foregroundStyle(.white)
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(viewModel.isOptimizingMedia)
+                    }
+                }
+
+                if photos.isEmpty {
+                    GlassBentoCard(cornerRadius: 16, padding: 16) {
+                        Text(localizer.t(.noOversizedPhotos))
+                            .font(.system(size: 13))
+                            .foregroundStyle(AuroraPalette.textSecondary)
+                    }
+                } else {
+                    ForEach(photos) { photo in
+                        let est = ImageSqueezer.estimatePhotoSqueeze(
+                            for: photo,
+                            preset: viewModel.selectedPhotoSqueezePreset
+                        )
+                        GlassBentoCard(cornerRadius: 16, padding: 12) {
+                            HStack(spacing: 12) {
+                                MediaThumbnailView(candidate: photo, cornerRadius: 10)
+                                    .frame(width: 60, height: 58)
+
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(photo.title)
+                                        .font(.system(size: 14, weight: .semibold))
+                                        .foregroundStyle(.white)
+                                        .lineLimit(1)
+                                    Text("\(photo.resolutionLabel) · \(ByteFormatting.string(fromByteCount: est.beforeBytes)) → ~\(ByteFormatting.string(fromByteCount: est.estimatedAfterBytes)) (-\(est.savingsPercent)%)")
+                                        .font(.system(size: 11, weight: .semibold))
+                                        .foregroundStyle(AuroraPalette.keeperEmerald)
+                                }
+
+                                Spacer()
+
+                                Button {
+                                    Task { await viewModel.squeezePhotoCandidate(photo) }
+                                } label: {
+                                    Text(localizer.t(.squeezeButton))
+                                        .font(.system(size: 12, weight: .semibold))
+                                        .padding(.horizontal, 11)
+                                        .padding(.vertical, 7)
+                                        .background(Capsule().fill(Color.white.opacity(0.11)))
+                                        .foregroundStyle(.white)
+                                }
+                                .buttonStyle(.plain)
+                                .disabled(viewModel.isOptimizingMedia)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     private var livePhotoBatchSection: some View {
         let lives = viewModel.report.livePhotos
         return VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("Heavy Live Photos (\(lives.count))")
+                Text("\(localizer.t(.heavyLivePhotosHeader)) (\(lives.count))")
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(.white)
                 Spacer()
@@ -259,7 +507,7 @@ struct MediaOptimizerSheet: View {
                     } label: {
                         HStack(spacing: 5) {
                             Image(systemName: "sparkles")
-                            Text("Convert All (\(lives.count))")
+                            Text("\(localizer.t(.convertAllButton)) (\(lives.count))")
                         }
                         .font(.system(size: 12, weight: .semibold))
                         .padding(.horizontal, 12)
@@ -274,7 +522,7 @@ struct MediaOptimizerSheet: View {
 
             if lives.isEmpty {
                 GlassBentoCard(cornerRadius: 16, padding: 16) {
-                    Text("No heavy Live Photos remaining.")
+                    Text(localizer.t(.noHeavyLivePhotos))
                         .font(.system(size: 13))
                         .foregroundStyle(AuroraPalette.textSecondary)
                 }
@@ -291,7 +539,7 @@ struct MediaOptimizerSheet: View {
                                     .font(.system(size: 14, weight: .semibold))
                                     .foregroundStyle(.white)
                                     .lineLimit(1)
-                                Text("\(ByteFormatting.string(fromByteCount: est.beforeBytes)) → ~\(ByteFormatting.string(fromByteCount: est.estimatedAfterBytes)) crisp still (Save \(est.savingsPercent)%)")
+                                Text("\(ByteFormatting.string(fromByteCount: est.beforeBytes)) → ~\(ByteFormatting.string(fromByteCount: est.estimatedAfterBytes)) (-\(est.savingsPercent)%)")
                                     .font(.system(size: 11, weight: .medium))
                                     .foregroundStyle(AuroraPalette.keeperEmerald)
                             }
@@ -301,7 +549,7 @@ struct MediaOptimizerSheet: View {
                             Button {
                                 Task { await viewModel.batchConvertLivePhotosToStills([item]) }
                             } label: {
-                                Text("Extract")
+                                Text(localizer.t(.extractButton))
                                     .font(.system(size: 12, weight: .semibold))
                                     .padding(.horizontal, 11)
                                     .padding(.vertical, 7)
@@ -319,7 +567,7 @@ struct MediaOptimizerSheet: View {
 
     private var completedHistorySection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Completed Optimizations")
+            Text(localizer.t(.completedOptimizationsHeader))
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(.white)
 
@@ -338,7 +586,7 @@ struct MediaOptimizerSheet: View {
                                 .foregroundStyle(AuroraPalette.textSecondary)
                         }
                         Spacer()
-                        Text("Saved \(ByteFormatting.string(fromByteCount: done.savedBytes))")
+                        Text("-\(ByteFormatting.string(fromByteCount: done.savedBytes))")
                             .font(.system(size: 12, weight: .bold))
                             .foregroundStyle(AuroraPalette.keeperEmerald)
                     }

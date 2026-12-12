@@ -4,6 +4,15 @@
 <dict>
     <key>CFBundleDevelopmentRegion</key>
     <string>en</string>
+    <key>CFBundleLocalizations</key>
+    <array>
+        <string>en</string>
+        <string>es</string>
+        <string>de</string>
+        <string>fr</string>
+        <string>ja</string>
+        <string>zh-Hans</string>
+    </array>
     <key>CFBundleDisplayName</key>
     <string>ClearMyiPhone</string>
     <key>CFBundleExecutable</key>
@@ -17,9 +26,9 @@
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>0.1.0</string>
+    <string>0.2.0</string>
     <key>CFBundleVersion</key>
-    <string>1</string>
+    <string>2</string>
     <key>LSRequiresIPhoneOS</key>
     <true/>
     <key>MinimumOSVersion</key>
@@ -79,7 +88,7 @@
     <key>NSPhotoLibraryUsageDescription</key>
     <string>ClearMyiPhone scans your photos, screenshots, bursts, and videos 100% locally on this iPhone to find duplicates and clutter. Nothing is ever uploaded to any cloud server.</string>
     <key>NSPhotoLibraryAddUsageDescription</key>
-    <string>ClearMyiPhone saves hardware-compressed HEVC videos and extracted Live Photo still images directly to your local Photo Library.</string>
+    <string>ClearMyiPhone saves hardware-compressed HEVC videos, ImageIO-squeezed photos, and extracted Live Photo still images directly to your local Photo Library.</string>
     <key>NSCalendarsFullAccessUsageDescription</key>
     <string>ClearMyiPhone scans your calendars 100% locally on this iPhone to detect rogue subscribed spam calendars and phishing invitations. Calendar data never leaves your device.</string>
     <key>NSContactsUsageDescription</key>

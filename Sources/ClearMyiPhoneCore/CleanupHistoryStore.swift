@@ -4,6 +4,7 @@ public enum CleanupActionKind: String, Codable, Sendable, CaseIterable {
     case photoDeclutter = "Photo Declutter"
     case swipeDeclutter = "Swipe Declutter"
     case videoCompression = "HEVC Video Compression"
+    case photoSqueeze = "Photo & Image Squeeze"
     case livePhotoStillConversion = "Live Photo → Still"
     case filesCleanup = "Files & Downloads Cleanup"
 
@@ -12,6 +13,7 @@ public enum CleanupActionKind: String, Codable, Sendable, CaseIterable {
         case .photoDeclutter: return "sparkles.rectangle.stack.fill"
         case .swipeDeclutter: return "hand.draw.fill"
         case .videoCompression: return "film.circle.fill"
+        case .photoSqueeze: return "photo.badge.arrow.down.fill"
         case .livePhotoStillConversion: return "livephoto.slash"
         case .filesCleanup: return "folder.fill.badge.minus"
         }
@@ -22,11 +24,18 @@ public struct QuarantinedFileRecord: Codable, Hashable, Sendable {
     public let quarantinedFileName: String
     public let originalPath: String
     public let byteSize: Int64
+    public let generatedReplacementPath: String?
 
-    public init(quarantinedFileName: String, originalPath: String, byteSize: Int64) {
+    public init(
+        quarantinedFileName: String,
+        originalPath: String,
+        byteSize: Int64,
+        generatedReplacementPath: String? = nil
+    ) {
         self.quarantinedFileName = quarantinedFileName
         self.originalPath = originalPath
         self.byteSize = byteSize
+        self.generatedReplacementPath = generatedReplacementPath
     }
 }
 
@@ -200,6 +209,37 @@ public final class CleanupHistoryStore: @unchecked Sendable {
         )
     }
 
+    /// Quarantines the uncompressed original file of an ImageIO squeeze operation for 1-tap restore.
+    public func quarantineSqueezedFile(
+        sourceURL: URL,
+        displayLabel: String,
+        beforeBytes: Int64,
+        afterBytes: Int64,
+        generatedReplacementPath: String?,
+        timestamp: Date = Date()
+    ) -> CleanupHistoryEntry? {
+        try? FileManager.default.createDirectory(at: quarantineDirectoryURL, withIntermediateDirectories: true)
+        let uniqueName = "\(UUID().uuidString.prefix(8))-\(sourceURL.lastPathComponent)"
+        let destURL = quarantineDirectoryURL.appendingPathComponent(uniqueName)
+        guard (try? FileManager.default.moveItem(at: sourceURL, to: destURL)) != nil else {
+            return nil
+        }
+        let qRecord = QuarantinedFileRecord(
+            quarantinedFileName: uniqueName,
+            originalPath: sourceURL.path,
+            byteSize: beforeBytes,
+            generatedReplacementPath: generatedReplacementPath
+        )
+        return record(
+            kind: .photoSqueeze,
+            itemCount: 1,
+            bytesFreed: max(0, beforeBytes - afterBytes),
+            itemTitles: [displayLabel],
+            recoveryStatus: .quarantinedFiles(files: [qRecord]),
+            timestamp: timestamp
+        )
+    }
+
     /// Restores quarantined files back to their original folder paths in 1 tap.
     @discardableResult
     public func restoreQuarantinedEntry(id: String, restoredAt: Date = Date()) -> Int {
@@ -232,6 +272,10 @@ public final class CleanupHistoryStore: @unchecked Sendable {
             if FileManager.default.fileExists(atPath: srcURL.path) {
                 try? FileManager.default.removeItem(at: dstURL)
                 if (try? FileManager.default.moveItem(at: srcURL, to: dstURL)) != nil {
+                    if let replacement = q.generatedReplacementPath,
+                       replacement != q.originalPath {
+                        try? FileManager.default.removeItem(atPath: replacement)
+                    }
                     restoredCount += 1
                 }
             }

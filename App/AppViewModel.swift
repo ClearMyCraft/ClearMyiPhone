@@ -31,9 +31,10 @@ public final class AppViewModel {
     public var swipeEngine: SwipeDeclutterEngine = SwipeDeclutterEngine(candidates: [])
     public var isSwipeSheetPresented: Bool = false
 
-    // 2. Hardware HEVC Video Compressor & Live Photo -> Still Converter
+    // 2. Hardware HEVC Video Compressor, ImageIO Photo Squeezer & Live Photo -> Still Converter
     public var isOptimizerSheetPresented: Bool = false
     public var selectedCompressionPreset: VideoCompressionPreset = .hevc1080pBalanced
+    public var selectedPhotoSqueezePreset: ImageSqueezePreset = .visuallyLosslessHEIC
     public var stageOriginalsForTrashAfterOptimize: Bool = true
     public var isOptimizingMedia: Bool = false
     public var optimizerProgressText: String = ""
@@ -94,10 +95,21 @@ public final class AppViewModel {
     public enum FileFilterOption: String, CaseIterable, Identifiable {
         case all = "All Clutter"
         case duplicates = "SHA-256 Duplicates"
+        case oversizedImages = "Images > 4 MB"
         case large = "Large >= 25 MB"
         case stale = "Stale >= 60d"
 
         public var id: String { rawValue }
+
+        public func localizedTitle(in locale: AppLocale) -> String {
+            switch self {
+            case .all: return AppLocalizer.string(.filterAllClutter, locale: locale)
+            case .duplicates: return AppLocalizer.string(.filterDuplicates, locale: locale)
+            case .oversizedImages: return AppLocalizer.string(.filterOversizedImages, locale: locale)
+            case .large: return AppLocalizer.string(.filterLargeFiles, locale: locale)
+            case .stale: return AppLocalizer.string(.filterStaleFiles, locale: locale)
+            }
+        }
     }
 
     public init() {
@@ -210,15 +222,34 @@ public final class AppViewModel {
         }
     }
 
+    public var oversizedPhotoCandidates: [MediaCandidate] {
+        ImageSqueezer.detectOversizedPhotos(
+            in: rawCandidates,
+            protectedIDs: vaultStore.protectedMediaIDs
+        )
+    }
+
+    public var oversizedImageFileItems: [FileClutterItem] {
+        fileItems.filter(\.isCompressibleImage)
+    }
+
     public var estimatedOptimizerTotalSavingsBytes: Int64 {
         let videoSave = MediaOptimizerEngine.totalEstimatedVideoSavings(
             videos: report.largeVideos,
             preset: selectedCompressionPreset
         )
+        let photoSave = ImageSqueezer.totalEstimatedPhotoSavings(
+            photos: oversizedPhotoCandidates,
+            preset: selectedPhotoSqueezePreset
+        )
+        let fileImageSave = ImageSqueezer.totalEstimatedImageFileSavings(
+            files: fileItems,
+            preset: selectedPhotoSqueezePreset
+        )
         let liveSave = MediaOptimizerEngine.totalEstimatedLivePhotoSavings(
             livePhotos: report.livePhotos
         )
-        return videoSave + liveSave
+        return videoSave + photoSave + fileImageSave + liveSave
     }
 
     public var filteredFileItems: [FileClutterItem] {
@@ -227,6 +258,8 @@ public final class AppViewModel {
             return fileItems
         case .duplicates:
             return fileItems.filter { $0.reasons.contains(.exactDuplicate) }
+        case .oversizedImages:
+            return fileItems.filter(\.isCompressibleImage)
         case .large:
             return fileItems.filter { $0.reasons.contains(.largeArchiveOrMedia) }
         case .stale:
@@ -682,6 +715,158 @@ public final class AppViewModel {
         isOptimizingMedia = false
         optimizerProgressText = ""
         showToast("Extracted \(convertedIDs.count) crisp stills · Saved \(ByteFormatting.string(fromByteCount: totalSaved))")
+    }
+
+    public func squeezePhotoCandidate(_ photo: MediaCandidate) async {
+        await batchSqueezePhotos([photo])
+    }
+
+    public func batchSqueezePhotos(_ photos: [MediaCandidate]) async {
+        guard !photos.isEmpty, !isOptimizingMedia else { return }
+        isOptimizingMedia = true
+        optimizerProgressText = "ImageIO squeezing \(photos.count) oversized photo\(photos.count == 1 ? "" : "s")…"
+
+        if isDemoMode {
+            try? await Task.sleep(for: .milliseconds(320))
+            var totalSaved: Int64 = 0
+            var titles: [String] = []
+            for item in photos {
+                let est = ImageSqueezer.estimatePhotoSqueeze(for: item, preset: selectedPhotoSqueezePreset)
+                let outcome = MediaOptimizationOutcome(
+                    id: item.id,
+                    title: item.title,
+                    beforeBytes: est.beforeBytes,
+                    afterBytes: est.estimatedAfterBytes
+                )
+                totalSaved += outcome.savedBytes
+                titles.append("\(item.title) (\(ByteFormatting.string(fromByteCount: outcome.beforeBytes)) → \(ByteFormatting.string(fromByteCount: outcome.afterBytes)))")
+                completedOptimizations.insert(outcome, at: 0)
+            }
+            if stageOriginalsForTrashAfterOptimize {
+                let ids = Set(photos.map(\.id))
+                rawCandidates.removeAll { ids.contains($0.id) }
+                selectedMediaIDs.subtract(ids)
+                recomputeReport(resetSelection: false)
+            }
+            _ = historyStore.record(
+                kind: .photoSqueeze,
+                itemCount: photos.count,
+                bytesFreed: totalSaved,
+                itemTitles: titles,
+                recoveryStatus: .optimizedCopySaved
+            )
+            syncCleanupHistoryState()
+            isOptimizingMedia = false
+            optimizerProgressText = ""
+            showToast("Simulated ImageIO squeeze: saved \(ByteFormatting.string(fromByteCount: totalSaved)) across \(photos.count) photo\(photos.count == 1 ? "" : "s")")
+            return
+        }
+
+        var squeezedIDs: [String] = []
+        var squeezedTitles: [String] = []
+        var totalSaved: Int64 = 0
+        for item in photos {
+            if let outcome = try? await MediaOptimizerService.shared.squeezePhoto(
+                candidate: item,
+                preset: selectedPhotoSqueezePreset
+            ) {
+                completedOptimizations.insert(outcome, at: 0)
+                squeezedIDs.append(item.id)
+                squeezedTitles.append("\(item.title) (\(ByteFormatting.string(fromByteCount: outcome.beforeBytes)) → \(ByteFormatting.string(fromByteCount: outcome.afterBytes)))")
+                totalSaved += outcome.savedBytes
+            }
+        }
+
+        if stageOriginalsForTrashAfterOptimize && !squeezedIDs.isEmpty {
+            try? await PhotoLibraryScanner.shared.moveAssetsToRecentlyDeleted(localIdentifiers: squeezedIDs)
+            let idSet = Set(squeezedIDs)
+            rawCandidates.removeAll { idSet.contains($0.id) }
+            selectedMediaIDs.subtract(idSet)
+            recomputeReport(resetSelection: false)
+        }
+
+        if !squeezedIDs.isEmpty {
+            _ = historyStore.record(
+                kind: .photoSqueeze,
+                itemCount: squeezedIDs.count,
+                bytesFreed: totalSaved,
+                itemTitles: squeezedTitles,
+                recoveryStatus: .optimizedCopySaved
+            )
+            syncCleanupHistoryState()
+            storageSnapshot = StorageHealthMonitor.currentSnapshot()
+            showToast("Squeezed \(squeezedIDs.count) photo\(squeezedIDs.count == 1 ? "" : "s") · Saved \(ByteFormatting.string(fromByteCount: totalSaved))")
+        } else {
+            showToast("Photos are already tightly compressed")
+        }
+        isOptimizingMedia = false
+        optimizerProgressText = ""
+    }
+
+    public func squeezeFileClutterImage(_ item: FileClutterItem) {
+        if isDemoMode {
+            let est = ImageSqueezer.estimateFileSqueeze(for: item, preset: selectedPhotoSqueezePreset)
+            let outcome = MediaOptimizationOutcome(
+                id: item.id,
+                title: item.fileName,
+                beforeBytes: est.beforeBytes,
+                afterBytes: est.estimatedAfterBytes
+            )
+            completedOptimizations.insert(outcome, at: 0)
+            fileItems.removeAll { $0.id == item.id }
+            selectedFileIDs.remove(item.id)
+            _ = historyStore.record(
+                kind: .photoSqueeze,
+                itemCount: 1,
+                bytesFreed: outcome.savedBytes,
+                itemTitles: ["\(item.relativePath) (\(ByteFormatting.string(fromByteCount: outcome.beforeBytes)) → \(ByteFormatting.string(fromByteCount: outcome.afterBytes)))"],
+                recoveryStatus: .demoSimulated
+            )
+            syncCleanupHistoryState()
+            showToast("Simulated squeezing \(item.fileName): saved \(ByteFormatting.string(fromByteCount: outcome.savedBytes)) (\(outcome.savingsPercent)%)")
+            return
+        }
+
+        squeezePickedImageFile(item.url, matchedFileItemID: item.id)
+    }
+
+    public func squeezePickedImageFile(_ url: URL, matchedFileItemID: String? = nil) {
+        let hasScope = url.startAccessingSecurityScopedResource()
+        defer { if hasScope { url.stopAccessingSecurityScopedResource() } }
+
+        do {
+            let (result, outputURL, _) = try ImageSqueezer.squeezeImageFile(
+                at: url,
+                preset: selectedPhotoSqueezePreset,
+                historyStore: stageOriginalsForTrashAfterOptimize ? historyStore : nil
+            )
+            let outcome = MediaOptimizationOutcome(
+                id: matchedFileItemID ?? outputURL.path,
+                title: outputURL.lastPathComponent,
+                beforeBytes: result.beforeBytes,
+                afterBytes: result.afterBytes
+            )
+            completedOptimizations.insert(outcome, at: 0)
+            if let matchedFileItemID {
+                fileItems.removeAll { $0.id == matchedFileItemID }
+                selectedFileIDs.remove(matchedFileItemID)
+            }
+            if !stageOriginalsForTrashAfterOptimize {
+                _ = historyStore.record(
+                    kind: .photoSqueeze,
+                    itemCount: 1,
+                    bytesFreed: result.savedBytes,
+                    itemTitles: ["\(url.lastPathComponent) → \(outputURL.lastPathComponent)"],
+                    recoveryStatus: .optimizedCopySaved
+                )
+            }
+            syncCleanupHistoryState()
+            restoreBookmarkedFoldersAndScan()
+            storageSnapshot = StorageHealthMonitor.currentSnapshot()
+            showToast("Squeezed \(url.lastPathComponent): saved \(ByteFormatting.string(fromByteCount: result.savedBytes)) (\(result.savingsPercent)%)")
+        } catch {
+            showToast(error.localizedDescription)
+        }
     }
 
     // MARK: - 3. Calendar Spam Shield Actions

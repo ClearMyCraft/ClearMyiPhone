@@ -512,13 +512,13 @@ public enum DemoLibrary {
                 duplicateOfRelativePath: "Voice Memos/Podcast-Episode-18-Master.wav"
             ),
             FileClutterItem(
-                id: "/On My iPhone/Downloads/Flight-Offline-Map-Europe.tar.gz",
-                url: root.appendingPathComponent("Flight-Offline-Map-Europe.tar.gz"),
-                relativePath: "Downloads/Flight-Offline-Map-Europe.tar.gz",
-                fileName: "Flight-Offline-Map-Europe.tar.gz",
-                byteSize: 388_000_000,
-                modifiedAt: base.addingTimeInterval(-86_400 * 142),
-                reasons: [.largeArchiveOrMedia, .staleDownload]
+                id: "/On My iPhone/Downloads/Whiteboard-Scan-Uncompressed-48MP.tiff",
+                url: root.appendingPathComponent("Whiteboard-Scan-Uncompressed-48MP.tiff"),
+                relativePath: "Downloads/Whiteboard-Scan-Uncompressed-48MP.tiff",
+                fileName: "Whiteboard-Scan-Uncompressed-48MP.tiff",
+                byteSize: 148_000_000,
+                modifiedAt: base.addingTimeInterval(-86_400 * 68),
+                reasons: [.oversizedImage, .largeArchiveOrMedia, .staleDownload]
             ),
             FileClutterItem(
                 id: "/On My iPhone/Documents/Q3-Conference-Slide-Deck (2).pdf",

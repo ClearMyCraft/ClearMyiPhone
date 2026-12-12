@@ -3,17 +3,20 @@ import Foundation
 
 public struct FilesScanConfiguration: Sendable {
     public var largeFileMinBytes: Int64
+    public var oversizedImageMinBytes: Int64
     public var staleAgeDays: Int
     public var staleFileMinBytes: Int64
     public var referenceDate: Date
 
     public init(
         largeFileMinBytes: Int64 = 25_000_000,
+        oversizedImageMinBytes: Int64 = ImageSqueezer.defaultOversizedPhotoMinBytes,
         staleAgeDays: Int = 60,
         staleFileMinBytes: Int64 = 1_000_000,
         referenceDate: Date = Date()
     ) {
         self.largeFileMinBytes = largeFileMinBytes
+        self.oversizedImageMinBytes = oversizedImageMinBytes
         self.staleAgeDays = staleAgeDays
         self.staleFileMinBytes = staleFileMinBytes
         self.referenceDate = referenceDate
@@ -149,6 +152,10 @@ public enum FilesScanner {
             var reasons = Set<FileClutterReason>()
             if file.byteSize >= configuration.largeFileMinBytes {
                 reasons.insert(.largeArchiveOrMedia)
+            }
+            if file.byteSize > configuration.oversizedImageMinBytes &&
+                ImageSqueezer.isSupportedImageExtension(file.url.pathExtension) {
+                reasons.insert(.oversizedImage)
             }
             let ageSeconds = configuration.referenceDate.timeIntervalSince(file.modifiedAt)
             if ageSeconds >= staleThresholdSeconds && file.byteSize >= configuration.staleFileMinBytes {

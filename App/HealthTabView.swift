@@ -4,7 +4,14 @@ import ClearMyiPhoneCore
 
 struct HealthTabView: View {
     @Bindable var viewModel: AppViewModel
+    @ObservedObject private var localizer = AppLocalizer.shared
     @State private var showAllSystemDataComponents = false
+
+    private let languageColumns: [GridItem] = [
+        GridItem(.flexible(), spacing: 8),
+        GridItem(.flexible(), spacing: 8),
+        GridItem(.flexible(), spacing: 8)
+    ]
 
     var body: some View {
         ZStack {
@@ -13,7 +20,7 @@ struct HealthTabView: View {
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 15) {
                     TopHeaderBar(
-                        subtitle: "System Data Explainer, Trends & Smart Schedules",
+                        subtitle: AppTab.health.localizedHeaderSubtitle(in: localizer.locale),
                         isDemoMode: viewModel.isDemoMode,
                         protectedCount: viewModel.protectedEntries.count,
                         onOpenHistory: { viewModel.isHistorySheetPresented = true },
@@ -21,6 +28,7 @@ struct HealthTabView: View {
                     )
 
                     storageGaugeCard
+                    languagePickerCard
                     whatGrewSinceLastScanCard
                     systemDataExplainerCard
                     cleanupHistoryLauncherCard
@@ -46,7 +54,7 @@ struct HealthTabView: View {
                             Image(systemName: "iphone.gen3")
                                 .font(.system(size: 11, weight: .bold))
                                 .foregroundStyle(AppTab.health.secondaryAurora)
-                            Text("IPHONE STORAGE BREAKDOWN")
+                            Text(localizer.t(.storageBreakdownEyebrow))
                                 .font(.system(size: 11, weight: .bold))
                                 .tracking(0.9)
                                 .foregroundStyle(AuroraPalette.textSecondary)
@@ -56,7 +64,7 @@ struct HealthTabView: View {
                             Text(ByteFormatting.string(fromByteCount: snap.availableImportantBytes))
                                 .font(.system(size: 34, weight: .bold))
                                 .foregroundStyle(AppTab.health.heroMetricGradient)
-                            Text("available")
+                            Text(localizer.t(.availableLabel))
                                 .font(.system(size: 15, weight: .medium))
                                 .foregroundStyle(AuroraPalette.textSecondary)
                         }
@@ -64,7 +72,7 @@ struct HealthTabView: View {
 
                     Spacer()
 
-                    Text("\(snap.usedPercentageInt)% Full")
+                    Text("\(snap.usedPercentageInt)% \(localizer.t(.fullSuffix))")
                         .font(.system(size: 12, weight: .bold))
                         .padding(.horizontal, 10)
                         .padding(.vertical, 5)
@@ -106,17 +114,17 @@ struct HealthTabView: View {
                 HStack(spacing: 14) {
                     legendMetric(
                         dot: AppTab.health.primaryAurora,
-                        label: "Used",
+                        label: localizer.t(.usedLabel),
                         value: ByteFormatting.string(fromByteCount: snap.usedBytes)
                     )
                     legendMetric(
                         dot: Color(red: 0.96, green: 0.68, blue: 0.22),
-                        label: "iOS Purgeable",
+                        label: localizer.t(.iosPurgeableLabel),
                         value: ByteFormatting.string(fromByteCount: snap.purgeableSystemBytes)
                     )
                     legendMetric(
                         dot: Color.white.opacity(0.32),
-                        label: "Reclaimable",
+                        label: localizer.t(.reclaimableLabel),
                         value: ByteFormatting.string(fromByteCount: viewModel.combinedReclaimableBytes)
                     )
                 }
@@ -131,6 +139,7 @@ struct HealthTabView: View {
                 Text(label)
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(AuroraPalette.textMuted)
+                    .lineLimit(1)
             }
             Text(value)
                 .font(.system(size: 13, weight: .bold))
@@ -139,7 +148,98 @@ struct HealthTabView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    // MARK: - 2. Storage Trend History ("What Grew Since Last Scan")
+    // MARK: - 2. Live 6-Language Switcher Card
+
+    private var languagePickerCard: some View {
+        let isSystem = localizer.isUsingSystemDefault
+        let systemLocale = localizer.detectedSystemLocale
+
+        return GlassBentoCard(cornerRadius: 20, padding: 15) {
+            VStack(alignment: .leading, spacing: 11) {
+                HStack {
+                    Label(localizer.t(.languageCardHeader), systemImage: "globe")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(.white)
+                    Spacer()
+                    Text(localizer.locale.nativeDisplayName)
+                        .font(.system(size: 11, weight: .bold))
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 3.5)
+                        .background(Capsule().fill(AppTab.health.primaryAurora.opacity(0.20)))
+                        .foregroundStyle(AppTab.health.secondaryAurora)
+                }
+
+                Text(localizer.t(.languageCardSubtitle))
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(AuroraPalette.textSecondary)
+
+                // System Default pill
+                Button {
+                    UISelectionFeedbackGenerator().selectionChanged()
+                    localizer.setOverride(nil)
+                } label: {
+                    HStack(spacing: 7) {
+                        Image(systemName: isSystem ? "checkmark.circle.fill" : "iphone")
+                            .font(.system(size: 13, weight: .semibold))
+                        Text("\(localizer.t(.languageSystemDefault)) (\(systemLocale.nativeDisplayName))")
+                            .font(.system(size: 12.5, weight: isSystem ? .bold : .medium))
+                        Spacer()
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 9)
+                    .background(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .fill(
+                                isSystem
+                                    ? AnyShapeStyle(AppTab.health.accentGradient)
+                                    : AnyShapeStyle(Color.white.opacity(0.07))
+                            )
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .strokeBorder(Color.white.opacity(isSystem ? 0.30 : 0.12), lineWidth: 0.7)
+                    )
+                    .foregroundStyle(.white.opacity(isSystem ? 1.0 : 0.84))
+                }
+                .buttonStyle(.plain)
+
+                // 6-language grid: English, Español, Deutsch, Français, 日本語, 简体中文
+                LazyVGrid(columns: languageColumns, spacing: 8) {
+                    ForEach(AppLocale.allCases) { option in
+                        let selected = localizer.overrideLocale == option
+                        Button {
+                            UISelectionFeedbackGenerator().selectionChanged()
+                            localizer.setOverride(option)
+                        } label: {
+                            Text(option.nativeDisplayName)
+                                .font(.system(size: 12.5, weight: selected ? .bold : .medium))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 8.5)
+                                .padding(.horizontal, 6)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                                        .fill(
+                                            selected
+                                                ? AnyShapeStyle(AppTab.health.accentGradient)
+                                                : AnyShapeStyle(Color.white.opacity(0.07))
+                                        )
+                                )
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                                        .strokeBorder(Color.white.opacity(selected ? 0.30 : 0.12), lineWidth: 0.7)
+                                )
+                                .foregroundStyle(.white.opacity(selected ? 1.0 : 0.82))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: - 3. Storage Trend History ("What Grew Since Last Scan")
 
     @ViewBuilder
     private var whatGrewSinceLastScanCard: some View {
@@ -147,14 +247,14 @@ struct HealthTabView: View {
             GlassBentoCard(cornerRadius: 20, padding: 15) {
                 VStack(alignment: .leading, spacing: 11) {
                     HStack {
-                        Label("What Grew Since Last Scan", systemImage: "chart.line.uptrend.xyaxis")
+                        Label(localizer.t(.whatGrewHeader), systemImage: "chart.line.uptrend.xyaxis")
                             .font(.system(size: 15, weight: .semibold))
                             .foregroundStyle(.white)
                         Spacer()
                         let freeDelta = comp.freeSpaceDeltaBytes
                         Text(freeDelta >= 0
-                             ? "+\(ByteFormatting.string(fromByteCount: freeDelta)) Free"
-                             : "-\(ByteFormatting.string(fromByteCount: abs(freeDelta))) Free")
+                             ? "+\(ByteFormatting.string(fromByteCount: freeDelta))"
+                             : "-\(ByteFormatting.string(fromByteCount: abs(freeDelta)))")
                             .font(.system(size: 11, weight: .bold))
                             .padding(.horizontal, 8)
                             .padding(.vertical, 3.5)
@@ -181,12 +281,11 @@ struct HealthTabView: View {
                         .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.white.opacity(0.05)))
                     }
 
-                    // Compact Free Space trend mini bar sparkline across recent scans
                     let points = Array(viewModel.trendSnapshots.suffix(5))
                     if points.count >= 2 {
                         let maxFree = max(1, points.map(\.freeBytes).max() ?? 1)
                         VStack(alignment: .leading, spacing: 5) {
-                            Text("Free Space Trend (\(points.count) recent scans)")
+                            Text("\(localizer.t(.freeSpaceTrendLabel)) (\(points.count))")
                                 .font(.system(size: 11, weight: .medium))
                                 .foregroundStyle(AuroraPalette.textMuted)
 
@@ -213,7 +312,7 @@ struct HealthTabView: View {
         }
     }
 
-    // MARK: - 3. Unmasking iOS "System Data" & Known-Bug Detector
+    // MARK: - 4. Unmasking iOS "System Data" & Known-Bug Detector
 
     private var systemDataExplainerCard: some View {
         let diag = viewModel.systemDataDiagnosis
@@ -227,11 +326,11 @@ struct HealthTabView: View {
         ) {
             VStack(alignment: .leading, spacing: 11) {
                 HStack {
-                    Label("Unmasking iOS “System Data”", systemImage: "magnifyingglass.circle.fill")
+                    Label(localizer.t(.unmaskingSystemDataHeader), systemImage: "magnifyingglass.circle.fill")
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(.white)
                     Spacer()
-                    Text(diag.severity.badgeTitle)
+                    Text(diag.severity.localizedBadgeTitle(in: localizer.locale))
                         .font(.system(size: 10, weight: .bold))
                         .padding(.horizontal, 8)
                         .padding(.vertical, 3.5)
@@ -241,7 +340,6 @@ struct HealthTabView: View {
                         .foregroundStyle(diag.isAnomalous ? .orange : AuroraPalette.keeperEmerald)
                 }
 
-                // Known iOS Storage-Bug Detector banner
                 VStack(alignment: .leading, spacing: 6) {
                     Text(diag.headline)
                         .font(.system(size: 13, weight: .bold))
@@ -267,7 +365,7 @@ struct HealthTabView: View {
                         } label: {
                             HStack(spacing: 5) {
                                 Image(systemName: "gearshape.fill")
-                                Text("Open iOS Settings")
+                                Text(localizer.t(.openIOSSettingsButton))
                             }
                             .font(.system(size: 12, weight: .semibold))
                             .padding(.horizontal, 12)
@@ -282,7 +380,6 @@ struct HealthTabView: View {
                 .padding(11)
                 .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(Color.white.opacity(0.05)))
 
-                // Plain-language named System Data buckets
                 ForEach(visibleComponents) { comp in
                     VStack(alignment: .leading, spacing: 4) {
                         HStack {
@@ -293,7 +390,7 @@ struct HealthTabView: View {
                                 .font(.system(size: 13, weight: .semibold))
                                 .foregroundStyle(.white)
                             Spacer()
-                            Text(comp.scope.rawValue)
+                            Text(comp.scope.localizedTitle(in: localizer.locale))
                                 .font(.system(size: 9.5, weight: .bold))
                                 .padding(.horizontal, 7)
                                 .padding(.vertical, 2.5)
@@ -321,7 +418,7 @@ struct HealthTabView: View {
                     }
                 } label: {
                     HStack(spacing: 4) {
-                        Text(showAllSystemDataComponents ? "Show Fewer Buckets" : "Show All 6 System Data Buckets")
+                        Text(showAllSystemDataComponents ? localizer.t(.showFewerBuckets) : localizer.t(.showAllSystemDataBuckets))
                         Image(systemName: showAllSystemDataComponents ? "chevron.up" : "chevron.down")
                     }
                     .font(.system(size: 12, weight: .semibold))
@@ -332,7 +429,7 @@ struct HealthTabView: View {
         }
     }
 
-    // MARK: - 4. Cleanup History, Recovery & Log Export (.txt)
+    // MARK: - 5. Cleanup History, Recovery & Log Export (.txt)
 
     private var cleanupHistoryLauncherCard: some View {
         Button {
@@ -350,10 +447,10 @@ struct HealthTabView: View {
                     }
 
                     VStack(alignment: .leading, spacing: 3) {
-                        Text("Cleanup History, Recovery & Log (.txt)")
+                        Text(localizer.t(.cleanupHistoryCardTitle))
                             .font(.system(size: 14, weight: .semibold))
                             .foregroundStyle(.white)
-                        Text("\(viewModel.cleanupEntries.count) batches · \(ByteFormatting.string(fromByteCount: viewModel.lifetimeReclaimedBytes)) reclaimed · 1-tap File Restore")
+                        Text("\(viewModel.cleanupEntries.count) · \(ByteFormatting.string(fromByteCount: viewModel.lifetimeReclaimedBytes))")
                             .font(.system(size: 11.5))
                             .foregroundStyle(AuroraPalette.textSecondary)
                     }
@@ -369,17 +466,17 @@ struct HealthTabView: View {
         .buttonStyle(.plain)
     }
 
-    // MARK: - 5. Scheduled Reminders, Low-Storage Alerts & Apple Shortcuts
+    // MARK: - 6. Scheduled Reminders, Low-Storage Alerts & Apple Shortcuts
 
     private var scheduleAndShortcutsCard: some View {
         GlassBentoCard(cornerRadius: 20, padding: 15) {
             VStack(alignment: .leading, spacing: 12) {
-                Label("Scan Reminders, Low-Storage Alerts & Shortcuts", systemImage: "bell.badge.fill")
+                Label(localizer.t(.schedulesHeader), systemImage: "bell.badge.fill")
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(.white)
 
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Scheduled Scan Reminder (Never deletes unattended)")
+                    Text(localizer.t(.scheduledReminderTitle))
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(.white.opacity(0.9))
 
@@ -414,7 +511,7 @@ struct HealthTabView: View {
                 Divider().overlay(Color.white.opacity(0.10))
 
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Low-Storage Alert Threshold")
+                    Text(localizer.t(.lowStorageAlertTitle))
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(.white.opacity(0.9))
 
@@ -448,7 +545,7 @@ struct HealthTabView: View {
                     HStack(spacing: 6) {
                         Image(systemName: "bolt.horizontal.circle.fill")
                             .foregroundStyle(AppTab.health.secondaryAurora)
-                        Text("Apple Shortcuts, Action Button & Back Tap Ready")
+                        Text(localizer.t(.shortcutsReadyTitle))
                             .font(.system(size: 12.5, weight: .semibold))
                             .foregroundStyle(.white)
                     }
@@ -460,7 +557,7 @@ struct HealthTabView: View {
         }
     }
 
-    // MARK: - 6. Thermal & Power Telemetry
+    // MARK: - 7. Thermal & Power Telemetry
 
     private var telemetryGrid: some View {
         let snap = viewModel.storageSnapshot
@@ -479,7 +576,7 @@ struct HealthTabView: View {
                             .background(Capsule().fill(AppTab.health.primaryAurora.opacity(0.18)))
                             .foregroundStyle(AppTab.health.primaryAurora)
                     }
-                    Text("Thermal State")
+                    Text(localizer.t(.thermalStateTitle))
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(.white)
                     Text(snap.thermalLevel.statusDescription)
@@ -497,14 +594,14 @@ struct HealthTabView: View {
                             .font(.system(size: 15, weight: .semibold))
                             .foregroundStyle(AppTab.health.secondaryAurora)
                         Spacer()
-                        Text(snap.isLowPowerModeEnabled ? "Low Power" : "Full Speed")
+                        Text(snap.isLowPowerModeEnabled ? localizer.t(.lowPowerBadge) : localizer.t(.fullSpeedBadge))
                             .font(.system(size: 11, weight: .bold))
                             .padding(.horizontal, 8)
                             .padding(.vertical, 3)
                             .background(Capsule().fill(AppTab.health.secondaryAurora.opacity(0.18)))
                             .foregroundStyle(AppTab.health.secondaryAurora)
                     }
-                    Text("Power Budget")
+                    Text(localizer.t(.powerBudgetTitle))
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(.white)
                     Text(snap.isLowPowerModeEnabled

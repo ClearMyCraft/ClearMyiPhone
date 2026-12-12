@@ -77,7 +77,8 @@ xcrun --sdk iphonesimulator swiftc \
     -target "$SIM_TARGET" -sdk "$SIM_SDK" \
     -parse-as-library -module-name ClearMyiPhone \
     -I build/modules-sim -L build/modules-sim -lClearMyiPhoneCore \
-    -framework SwiftUI -framework UIKit -framework Photos \
+    -framework SwiftUI -framework UIKit -framework Photos -framework PhotosUI \
+    -framework AVFoundation -framework EventKit -framework Contacts -framework PDFKit -framework ImageIO \
     -o "$SIM_APP/ClearMyiPhone" \
     "${APP_SOURCES[@]}"
 
@@ -104,7 +105,8 @@ xcrun --sdk iphoneos swiftc \
     -target "$IOS_TARGET" -sdk "$IOS_SDK" \
     -parse-as-library -module-name ClearMyiPhone \
     -I build/modules-ios -L build/modules-ios -lClearMyiPhoneCore \
-    -framework SwiftUI -framework UIKit -framework Photos \
+    -framework SwiftUI -framework UIKit -framework Photos -framework PhotosUI \
+    -framework AVFoundation -framework EventKit -framework Contacts -framework PDFKit -framework ImageIO \
     -o "$DEV_APP/ClearMyiPhone" \
     "${APP_SOURCES[@]}"
 

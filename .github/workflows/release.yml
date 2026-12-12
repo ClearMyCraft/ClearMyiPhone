@@ -94,7 +94,7 @@ jobs:
           cat >> "$RUNNER_TEMP/notes.md" <<'NOTES'
 
           ---
-          **Install on iPhone:** sideload the `.ipa` with **AltStore**, **SideStore**, **Sideloadly**, or **Xcode** (`Window → Devices and Simulators`) signed with your free Apple ID.
+          **Install on iPhone:** install the `.ipa` via **Xcode** (`Window → Devices and Simulators`) or sign it with your personal Apple ID.
           **Preview in Simulator:** unzip `*-Simulator.zip` and run `xcrun simctl install booted ClearMyiPhone-Sim.app`.
           Checksums are in `SHA256SUMS.txt`.
           NOTES

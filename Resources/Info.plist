@@ -78,6 +78,12 @@
     </dict>
     <key>NSPhotoLibraryUsageDescription</key>
     <string>ClearMyiPhone scans your photos, screenshots, bursts, and videos 100% locally on this iPhone to find duplicates and clutter. Nothing is ever uploaded to any cloud server.</string>
+    <key>NSPhotoLibraryAddUsageDescription</key>
+    <string>ClearMyiPhone saves hardware-compressed HEVC videos and extracted Live Photo still images directly to your local Photo Library.</string>
+    <key>NSCalendarsFullAccessUsageDescription</key>
+    <string>ClearMyiPhone scans your calendars 100% locally on this iPhone to detect rogue subscribed spam calendars and phishing invitations. Calendar data never leaves your device.</string>
+    <key>NSContactsUsageDescription</key>
+    <string>ClearMyiPhone scans your contacts 100% locally on this iPhone to merge duplicate cards after saving a local .vcf recovery snapshot. Contacts never leave your device.</string>
     <key>LSSupportsOpeningDocumentsInPlace</key>
     <true/>
 </dict>

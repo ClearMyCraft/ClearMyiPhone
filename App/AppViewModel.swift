@@ -2,6 +2,7 @@ import Foundation
 import Observation
 import Photos
 import SwiftUI
+import UIKit
 import ClearMyiPhoneCore
 
 @MainActor
@@ -26,11 +27,47 @@ public final class AppViewModel {
     )
     public var selectedMediaIDs: Set<String> = []
 
+    // 1. Swipe Declutter Fast Photo Mode
+    public var swipeEngine: SwipeDeclutterEngine = SwipeDeclutterEngine(candidates: [])
+    public var isSwipeSheetPresented: Bool = false
+
+    // 2. Hardware HEVC Video Compressor & Live Photo -> Still Converter
+    public var isOptimizerSheetPresented: Bool = false
+    public var selectedCompressionPreset: VideoCompressionPreset = .hevc1080pBalanced
+    public var stageOriginalsForTrashAfterOptimize: Bool = true
+    public var isOptimizingMedia: Bool = false
+    public var optimizerProgressText: String = ""
+    public var completedOptimizations: [MediaOptimizationOutcome] = []
+
+    // 3. Calendar Spam & Phishing Shield
+    public var calendarSpamReport: CalendarSpamReport = CalendarSpamReport(
+        suspiciousSubscribedCalendars: [],
+        flaggedEvents: []
+    )
+    public var hasScannedCalendars: Bool = false
+
+    // 4. Smart Contacts Declutter & Safe Merger (.vcf Mandatory Backup)
+    public var contactsReport: ContactsDeclutterReport = ContactsDeclutterReport(
+        duplicateClusters: [],
+        incompleteContacts: []
+    )
+    public var contactsBackups: [ContactsBackupItem] = []
+    public var hasScannedContacts: Bool = false
+    private var demoContactRecords: [ContactRecord] = []
+
+    // 5. Privacy EXIF / GPS Scrubber & Clipboard Tracking-URL Sanitizer
+    public var lastMetadataSummary: MetadataInspectionSummary?
+    public var scrubbedShareFileURL: URL?
+    public var scrubbedFileLabel: String = ""
+    public var lastClipboardSanitizeResult: ClipboardSanitizeResult?
+
+    // Files & Downloads
     public var fileItems: [FileClutterItem] = []
     public var selectedFileIDs: Set<String> = []
     public var scannedFolderLabels: [String] = []
     public var fileFilter: FileFilterOption = .all
 
+    // Storage & Protected Vault
     public var storageSnapshot: StorageSnapshot
     public var protectedEntries: [ProtectedEntry] = []
 
@@ -55,17 +92,28 @@ public final class AppViewModel {
         self.storageSnapshot = StorageHealthMonitor.currentSnapshot()
         self.protectedEntries = vaultStore.entries
         self.photoAuthStatus = PhotoLibraryScanner.shared.authorizationStatus()
+        self.contactsBackups = ContactsDeclutterService.shared.backupVault.listBackups()
 
         let args = CommandLine.arguments
         let envTab = ProcessInfo.processInfo.environment["CLEARMYIPHONE_DEMO_TAB"]
         var requestedTab: AppTab?
+        var openSwipeOnLaunch = false
+        var openOptimizerOnLaunch = false
 
         for arg in args {
             if arg == "--demo" {
                 self.isDemoMode = true
             } else if arg.hasPrefix("--demo-tab=") {
                 let raw = String(arg.dropFirst("--demo-tab=".count)).lowercased()
-                requestedTab = Self.parseTab(raw)
+                if raw == "swipe" {
+                    requestedTab = .declutter
+                    openSwipeOnLaunch = true
+                } else if raw == "optimizer" {
+                    requestedTab = .declutter
+                    openOptimizerOnLaunch = true
+                } else {
+                    requestedTab = Self.parseTab(raw)
+                }
                 self.isDemoMode = true
             }
         }
@@ -80,6 +128,11 @@ public final class AppViewModel {
 
         if isDemoMode {
             loadDemoDataset()
+            if openSwipeOnLaunch {
+                self.isSwipeSheetPresented = true
+            } else if openOptimizerOnLaunch {
+                self.isOptimizerSheetPresented = true
+            }
         } else {
             restoreBookmarkedFoldersAndScan()
             if photoAuthStatus == .authorized || photoAuthStatus == .limited {
@@ -93,6 +146,7 @@ public final class AppViewModel {
         case "declutter", "smart", "home": return .declutter
         case "similar", "duplicates", "bursts": return .similar
         case "files", "downloads": return .files
+        case "shield", "hygiene", "privacy": return .shield
         case "health", "storage": return .health
         default: return nil
         }
@@ -109,6 +163,17 @@ public final class AppViewModel {
         return selectedMediaIDs.reduce(Int64(0)) { sum, id in
             sum + (lookup[id]?.byteSize ?? 0)
         }
+    }
+
+    public var estimatedOptimizerTotalSavingsBytes: Int64 {
+        let videoSave = MediaOptimizerEngine.totalEstimatedVideoSavings(
+            videos: report.largeVideos,
+            preset: selectedCompressionPreset
+        )
+        let liveSave = MediaOptimizerEngine.totalEstimatedLivePhotoSavings(
+            livePhotos: report.livePhotos
+        )
+        return videoSave + liveSave
     }
 
     public var filteredFileItems: [FileClutterItem] {
@@ -139,12 +204,19 @@ public final class AppViewModel {
         totalReclaimableMediaBytes + totalFilesClutterBytes
     }
 
+    public var swipeMonthBuckets: [SwipeMonthBucket] {
+        SwipeDeclutterEngine.monthBuckets(
+            from: rawCandidates,
+            protectedIDs: vaultStore.protectedMediaIDs
+        )
+    }
+
     // MARK: - Demo & Live Scanning
 
     public func enableDemoMode() {
         isDemoMode = true
         loadDemoDataset()
-        showToast("Demo Library loaded — removals are simulated safely")
+        showToast("Demo Library loaded — removals & merges are simulated safely")
     }
 
     public func disableDemoMode() {
@@ -155,6 +227,12 @@ public final class AppViewModel {
         selectedFileIDs = []
         scannedFolderLabels = []
         hasCompletedInitialScan = false
+        calendarSpamReport = CalendarSpamReport(suspiciousSubscribedCalendars: [], flaggedEvents: [])
+        hasScannedCalendars = false
+        contactsReport = ContactsDeclutterReport(duplicateClusters: [], incompleteContacts: [])
+        hasScannedContacts = false
+        lastMetadataSummary = nil
+        lastClipboardSanitizeResult = nil
         storageSnapshot = StorageHealthMonitor.currentSnapshot()
         photoAuthStatus = PhotoLibraryScanner.shared.authorizationStatus()
         recomputeReport(resetSelection: true)
@@ -172,7 +250,24 @@ public final class AppViewModel {
         let protectedPaths = vaultStore.protectedFilePaths
         fileItems = DemoLibrary.fileClutterItems().filter { !protectedPaths.contains($0.id) }
         selectedFileIDs = Set(fileItems.filter { $0.reasons.contains(.exactDuplicate) }.map(\.id))
-        scannedFolderLabels = ["On My iPhone / Downloads", "On My iPhone / Chrome"]
+        scannedFolderLabels = ["On My iPhone / Downloads", "On My iPhone / Documents"]
+
+        calendarSpamReport = CalendarSpamScanner.analyze(
+            calendars: DemoLibrary.calendarRecords(),
+            events: DemoLibrary.calendarEvents()
+        )
+        hasScannedCalendars = true
+
+        demoContactRecords = DemoLibrary.contactRecords()
+        contactsReport = ContactsDeclutterEngine.analyze(contacts: demoContactRecords)
+        hasScannedContacts = true
+        contactsBackups = ContactsDeclutterService.shared.backupVault.listBackups()
+
+        lastMetadataSummary = DemoLibrary.sampleMetadataSummary()
+        lastClipboardSanitizeResult = PrivacyHygieneEngine.sanitizeTrackingURLs(
+            in: DemoLibrary.sampleDirtyClipboardURL()
+        )
+
         hasCompletedInitialScan = true
         scanProgress = 1.0
         scanStageText = "26 media findings · 4 burst clusters · 100% on-device"
@@ -235,11 +330,356 @@ public final class AppViewModel {
         report = nextReport
         if resetSelection {
             selectedMediaIDs = nextReport.recommendedSelectedIDs
+            swipeEngine = SwipeDeclutterEngine(candidates: rawCandidates, protectedIDs: protectedIDs)
         } else {
             let validIDs = Set(nextReport.allFlaggedCandidatesByID.keys)
             selectedMediaIDs = selectedMediaIDs.intersection(validIDs)
+            swipeEngine.updateCandidates(rawCandidates, protectedIDs: protectedIDs)
         }
         protectedEntries = vaultStore.entries
+    }
+
+    // MARK: - 1. Swipe Declutter Actions
+
+    public func swipeStageCurrentForTrash() {
+        guard swipeEngine.swipeLeftStageTrash() != nil else { return }
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+    }
+
+    public func swipeKeepCurrent() {
+        guard swipeEngine.swipeRightKeep() != nil else { return }
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+    }
+
+    public func swipeUndoLast() {
+        guard swipeEngine.undoLastDecision() != nil else { return }
+        UIImpactFeedbackGenerator(style: .rigid).impactOccurred()
+    }
+
+    public func setSwipeFilter(_ filter: SwipeDeckFilter) {
+        swipeEngine.setFilter(filter)
+    }
+
+    public func commitSwipeStagedToTrash() async {
+        let staged = swipeEngine.stagedTrashCandidates
+        guard !staged.isEmpty else { return }
+        let bytes = swipeEngine.stagedSavingsBytes
+        let ids = staged.map(\.id)
+
+        if isDemoMode {
+            _ = swipeEngine.markStagedCommitted()
+            rawCandidates.removeAll { ids.contains($0.id) }
+            recomputeReport(resetSelection: false)
+            showToast("Simulated moving \(ids.count) swiped items (\(ByteFormatting.string(fromByteCount: bytes))) to Recently Deleted")
+            return
+        }
+
+        do {
+            try await PhotoLibraryScanner.shared.moveAssetsToRecentlyDeleted(localIdentifiers: ids)
+            _ = swipeEngine.markStagedCommitted()
+            rawCandidates.removeAll { ids.contains($0.id) }
+            recomputeReport(resetSelection: false)
+            storageSnapshot = StorageHealthMonitor.currentSnapshot()
+            showToast("Moved \(ids.count) swiped items to iOS Recently Deleted (30-day recovery)")
+        } catch {
+            showToast("Trash commit cancelled")
+        }
+    }
+
+    // MARK: - 2. Hardware HEVC Video Compressor & Live Photo -> Still Converter
+
+    public func compressVideoCandidate(_ video: MediaCandidate) async {
+        guard !isOptimizingMedia else { return }
+        isOptimizingMedia = true
+        optimizerProgressText = "Hardware HEVC encoding “\(video.title)”…"
+
+        if isDemoMode {
+            try? await Task.sleep(for: .milliseconds(350))
+            let est = MediaOptimizerEngine.estimateVideoCompression(for: video, preset: selectedCompressionPreset)
+            let outcome = MediaOptimizationOutcome(
+                id: video.id,
+                title: video.title,
+                beforeBytes: est.beforeBytes,
+                afterBytes: est.estimatedAfterBytes
+            )
+            completedOptimizations.insert(outcome, at: 0)
+            if stageOriginalsForTrashAfterOptimize {
+                rawCandidates.removeAll { $0.id == video.id }
+                recomputeReport(resetSelection: false)
+            }
+            isOptimizingMedia = false
+            optimizerProgressText = ""
+            showToast("Simulated HEVC compression: saved \(ByteFormatting.string(fromByteCount: outcome.savedBytes)) (\(outcome.savingsPercent)%)")
+            return
+        }
+
+        do {
+            let outcome = try await MediaOptimizerService.shared.compressVideo(
+                candidate: video,
+                preset: selectedCompressionPreset
+            )
+            completedOptimizations.insert(outcome, at: 0)
+            if stageOriginalsForTrashAfterOptimize {
+                try? await PhotoLibraryScanner.shared.moveAssetsToRecentlyDeleted(localIdentifiers: [video.id])
+                rawCandidates.removeAll { $0.id == video.id }
+                recomputeReport(resetSelection: false)
+            }
+            storageSnapshot = StorageHealthMonitor.currentSnapshot()
+            showToast("Saved \(ByteFormatting.string(fromByteCount: outcome.savedBytes)) (\(outcome.savingsPercent)%) via HEVC")
+        } catch {
+            showToast(error.localizedDescription)
+        }
+        isOptimizingMedia = false
+        optimizerProgressText = ""
+    }
+
+    public func batchConvertLivePhotosToStills(_ livePhotos: [MediaCandidate]) async {
+        guard !livePhotos.isEmpty, !isOptimizingMedia else { return }
+        isOptimizingMedia = true
+        optimizerProgressText = "Extracting full-resolution stills from \(livePhotos.count) Live Photos…"
+
+        if isDemoMode {
+            try? await Task.sleep(for: .milliseconds(350))
+            var totalSaved: Int64 = 0
+            for item in livePhotos {
+                let est = MediaOptimizerEngine.estimateLivePhotoStillConversion(for: item)
+                let outcome = MediaOptimizationOutcome(
+                    id: item.id,
+                    title: item.title,
+                    beforeBytes: est.beforeBytes,
+                    afterBytes: est.estimatedAfterBytes
+                )
+                totalSaved += outcome.savedBytes
+                completedOptimizations.insert(outcome, at: 0)
+            }
+            if stageOriginalsForTrashAfterOptimize {
+                let ids = Set(livePhotos.map(\.id))
+                rawCandidates.removeAll { ids.contains($0.id) }
+                recomputeReport(resetSelection: false)
+            }
+            isOptimizingMedia = false
+            optimizerProgressText = ""
+            showToast("Simulated converting \(livePhotos.count) Live Photos -> Stills (saved \(ByteFormatting.string(fromByteCount: totalSaved)))")
+            return
+        }
+
+        var convertedIDs: [String] = []
+        var totalSaved: Int64 = 0
+        for item in livePhotos {
+            if let outcome = try? await MediaOptimizerService.shared.extractStillFromLivePhoto(candidate: item) {
+                completedOptimizations.insert(outcome, at: 0)
+                convertedIDs.append(item.id)
+                totalSaved += outcome.savedBytes
+            }
+        }
+        if stageOriginalsForTrashAfterOptimize && !convertedIDs.isEmpty {
+            try? await PhotoLibraryScanner.shared.moveAssetsToRecentlyDeleted(localIdentifiers: convertedIDs)
+            let idSet = Set(convertedIDs)
+            rawCandidates.removeAll { idSet.contains($0.id) }
+            recomputeReport(resetSelection: false)
+        }
+        storageSnapshot = StorageHealthMonitor.currentSnapshot()
+        isOptimizingMedia = false
+        optimizerProgressText = ""
+        showToast("Extracted \(convertedIDs.count) crisp stills · Saved \(ByteFormatting.string(fromByteCount: totalSaved))")
+    }
+
+    // MARK: - 3. Calendar Spam Shield Actions
+
+    public func scanCalendarSpam() async {
+        if isDemoMode {
+            calendarSpamReport = CalendarSpamScanner.analyze(
+                calendars: DemoLibrary.calendarRecords(),
+                events: DemoLibrary.calendarEvents()
+            )
+            hasScannedCalendars = true
+            showToast("Scanned calendars locally — \(calendarSpamReport.flaggedEvents.count) spam threats detected")
+            return
+        }
+
+        let granted = await CalendarSpamService.shared.requestFullAccess()
+        guard granted else {
+            showToast("Grant Calendar access in Settings to scan for spam invitations")
+            return
+        }
+        calendarSpamReport = CalendarSpamService.shared.scanLocalCalendars()
+        hasScannedCalendars = true
+        showToast("Calendar scan complete · \(calendarSpamReport.totalThreatCount) spam findings")
+    }
+
+    public func purgeRemovableSpamEvents() {
+        let removableIDs = calendarSpamReport.removableEvents.map(\.id)
+        guard !removableIDs.isEmpty else { return }
+
+        if isDemoMode {
+            let remaining = calendarSpamReport.readOnlySubscriptionEvents
+            calendarSpamReport = CalendarSpamReport(
+                suspiciousSubscribedCalendars: calendarSpamReport.suspiciousSubscribedCalendars,
+                flaggedEvents: remaining
+            )
+            showToast("Simulated removing \(removableIDs.count) spam calendar series")
+            return
+        }
+
+        do {
+            let count = try CalendarSpamService.shared.removeSpamEvents(identifiers: removableIDs)
+            calendarSpamReport = CalendarSpamService.shared.scanLocalCalendars()
+            showToast("Removed \(count) spam calendar events")
+        } catch {
+            showToast("Failed to remove spam events: \(error.localizedDescription)")
+        }
+    }
+
+    // MARK: - 4. Smart Contacts Declutter & Mandatory .vcf Backup Actions
+
+    public func scanContacts() async {
+        if isDemoMode {
+            demoContactRecords = DemoLibrary.contactRecords()
+            contactsReport = ContactsDeclutterEngine.analyze(contacts: demoContactRecords)
+            hasScannedContacts = true
+            showToast("Found \(contactsReport.duplicateClusters.count) duplicate groups & \(contactsReport.incompleteContacts.count) incomplete shells")
+            return
+        }
+
+        let granted = await ContactsDeclutterService.shared.requestAccess()
+        guard granted else {
+            showToast("Grant Contacts access in Settings to detect duplicates")
+            return
+        }
+        if let report = try? ContactsDeclutterService.shared.scanLocalContacts() {
+            contactsReport = report
+            hasScannedContacts = true
+            contactsBackups = ContactsDeclutterService.shared.backupVault.listBackups()
+        }
+    }
+
+    public func backupAndMergeAllDuplicateContacts() {
+        let clusters = contactsReport.duplicateClusters
+        guard !clusters.isEmpty else { return }
+
+        if isDemoMode {
+            let vcardData = ContactsDeclutterEngine.serializeVCardSnapshot(contacts: demoContactRecords)
+            if let snap = try? ContactsDeclutterService.shared.backupVault.saveSnapshot(
+                vcardData: vcardData,
+                contactCount: demoContactRecords.count
+            ) {
+                contactsBackups = ContactsDeclutterService.shared.backupVault.listBackups()
+                let redundantIDs = Set(clusters.flatMap { $0.mergedPreview.redundantContactIDs })
+                demoContactRecords.removeAll { redundantIDs.contains($0.id) }
+                contactsReport = ContactsDeclutterEngine.analyze(contacts: demoContactRecords)
+                showToast("Saved \(snap.fileName) & simulated merging \(clusters.count) duplicate groups")
+            }
+            return
+        }
+
+        do {
+            let snap = try ContactsDeclutterService.shared.backupAndMerge(clusters: clusters)
+            contactsBackups = ContactsDeclutterService.shared.backupVault.listBackups()
+            contactsReport = (try? ContactsDeclutterService.shared.scanLocalContacts())
+                ?? ContactsDeclutterReport(duplicateClusters: [], incompleteContacts: [])
+            showToast("Backed up (\(snap.contactCount) contacts) & merged \(clusters.count) duplicate groups")
+        } catch {
+            showToast(error.localizedDescription)
+        }
+    }
+
+    public func backupAndRemoveIncompleteContacts() {
+        let ids = contactsReport.incompleteContacts.map(\.id)
+        guard !ids.isEmpty else { return }
+
+        if isDemoMode {
+            let vcardData = ContactsDeclutterEngine.serializeVCardSnapshot(contacts: demoContactRecords)
+            if (try? ContactsDeclutterService.shared.backupVault.saveSnapshot(
+                vcardData: vcardData,
+                contactCount: demoContactRecords.count
+            )) != nil {
+                contactsBackups = ContactsDeclutterService.shared.backupVault.listBackups()
+                let idSet = Set(ids)
+                demoContactRecords.removeAll { idSet.contains($0.id) }
+                contactsReport = ContactsDeclutterEngine.analyze(contacts: demoContactRecords)
+                showToast("Backed up .vcf & simulated removing \(ids.count) incomplete contacts")
+            }
+            return
+        }
+
+        do {
+            _ = try ContactsDeclutterService.shared.backupAndDeleteIncomplete(contactIDs: ids)
+            contactsBackups = ContactsDeclutterService.shared.backupVault.listBackups()
+            contactsReport = (try? ContactsDeclutterService.shared.scanLocalContacts())
+                ?? ContactsDeclutterReport(duplicateClusters: [], incompleteContacts: [])
+            showToast("Backed up .vcf & removed \(ids.count) incomplete contacts")
+        } catch {
+            showToast(error.localizedDescription)
+        }
+    }
+
+    public func restoreContactsBackup(_ item: ContactsBackupItem) {
+        if isDemoMode {
+            loadDemoDataset()
+            showToast("Simulated restoring \(item.contactCount) contacts from \(item.fileName)")
+            return
+        }
+        do {
+            let count = try ContactsDeclutterService.shared.restoreContacts(from: item)
+            contactsReport = (try? ContactsDeclutterService.shared.scanLocalContacts()) ?? contactsReport
+            showToast("Restored \(count) contacts from .vcf snapshot")
+        } catch {
+            showToast("Restore failed: \(error.localizedDescription)")
+        }
+    }
+
+    // MARK: - 5. Privacy EXIF / GPS Scrubber & Clipboard Sanitizer
+
+    public func scrubPickedImageData(_ data: Data, suggestedName: String = "CleanPhoto.jpg") {
+        lastMetadataSummary = PrivacyHygieneEngine.inspectImageMetadata(data: data)
+        do {
+            let cleanBytes = try PrivacyHygieneEngine.scrubImageMetadata(data: data)
+            let outURL = FileManager.default.temporaryDirectory.appendingPathComponent("Scrubbed-\(suggestedName)")
+            try cleanBytes.write(to: outURL, options: [.atomic])
+            scrubbedShareFileURL = outURL
+            scrubbedFileLabel = outURL.lastPathComponent
+            showToast("Stripped GPS, EXIF & MakerApple metadata locally")
+        } catch {
+            showToast(error.localizedDescription)
+        }
+    }
+
+    public func scrubPickedPDFFile(_ url: URL) {
+        let hasScope = url.startAccessingSecurityScopedResource()
+        defer { if hasScope { url.stopAccessingSecurityScopedResource() } }
+        guard let data = try? Data(contentsOf: url),
+              let cleanData = try? PrivacyHygieneEngine.scrubPDFMetadata(data: data)
+        else {
+            showToast("Could not scrub PDF metadata")
+            return
+        }
+        let outURL = FileManager.default.temporaryDirectory.appendingPathComponent("Scrubbed-\(url.lastPathComponent)")
+        try? cleanData.write(to: outURL, options: [.atomic])
+        scrubbedShareFileURL = outURL
+        scrubbedFileLabel = outURL.lastPathComponent
+        showToast("Stripped PDF Author, Creator & Producer metadata")
+    }
+
+    public func sanitizeClipboardTrackingLinks() {
+        let current = UIPasteboard.general.string ?? (isDemoMode ? DemoLibrary.sampleDirtyClipboardURL() : "")
+        guard !current.isEmpty else {
+            showToast("Clipboard is empty — copy a link first")
+            return
+        }
+        let result = PrivacyHygieneEngine.sanitizeTrackingURLs(in: current)
+        lastClipboardSanitizeResult = result
+        if result.didModify {
+            UIPasteboard.general.string = result.cleanedText
+            showToast("Stripped \(result.removedParameters.count) tracking tags from clipboard link")
+        } else {
+            showToast("Link is already clean — zero tracking parameters found")
+        }
+    }
+
+    public func wipeClipboard() {
+        UIPasteboard.general.items = []
+        lastClipboardSanitizeResult = nil
+        showToast("Clipboard wiped clean")
     }
 
     // MARK: - Selection & Protected Vault

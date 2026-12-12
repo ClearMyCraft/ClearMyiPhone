@@ -521,9 +521,9 @@ public enum DemoLibrary {
                 reasons: [.largeArchiveOrMedia, .staleDownload]
             ),
             FileClutterItem(
-                id: "/On My iPhone/Chrome/Q3-Conference-Slide-Deck (2).pdf",
-                url: URL(fileURLWithPath: "/On My iPhone/Chrome/Q3-Conference-Slide-Deck (2).pdf"),
-                relativePath: "Chrome/Q3-Conference-Slide-Deck (2).pdf",
+                id: "/On My iPhone/Documents/Q3-Conference-Slide-Deck (2).pdf",
+                url: URL(fileURLWithPath: "/On My iPhone/Documents/Q3-Conference-Slide-Deck (2).pdf"),
+                relativePath: "Documents/Q3-Conference-Slide-Deck (2).pdf",
                 fileName: "Q3-Conference-Slide-Deck (2).pdf",
                 byteSize: 64_500_000,
                 modifiedAt: base.addingTimeInterval(-86_400 * 81),
@@ -532,5 +532,172 @@ public enum DemoLibrary {
                 duplicateOfRelativePath: "Downloads/Q3-Conference-Slide-Deck.pdf"
             )
         ]
+    }
+
+    public static func calendarRecords() -> [CalendarRecord] {
+        [
+            CalendarRecord(
+                id: "demo-cal-personal",
+                title: "Personal",
+                sourceTitle: "iCloud",
+                isSubscribed: false,
+                allowsContentModifications: true
+            ),
+            CalendarRecord(
+                id: "demo-cal-holidays",
+                title: "US Holidays",
+                sourceTitle: "Subscribed Calendars",
+                isSubscribed: true,
+                allowsContentModifications: false
+            ),
+            CalendarRecord(
+                id: "demo-cal-rogue-sub",
+                title: "System Protection Alerts",
+                sourceTitle: "External WebCal Subscription",
+                isSubscribed: true,
+                allowsContentModifications: false
+            )
+        ]
+    }
+
+    public static func calendarEvents() -> [CalendarEventRecord] {
+        let base = referenceDate
+        return [
+            CalendarEventRecord(
+                id: "demo-evt-legit-dentist",
+                calendarID: "demo-cal-personal",
+                calendarTitle: "Personal",
+                isSubscribedCalendar: false,
+                allowsCalendarModifications: true,
+                title: "Dentist Checkup",
+                notes: "120 Market St Suite 400",
+                startDate: base.addingTimeInterval(86_400 * 3)
+            ),
+            CalendarEventRecord(
+                id: "demo-evt-spam-virus",
+                calendarID: "demo-cal-personal",
+                calendarTitle: "Personal",
+                isSubscribedCalendar: false,
+                allowsCalendarModifications: true,
+                title: "Virus Alert: iPhone Security Warning — Tap to Clean",
+                notes: "Critical infection detected. Visit https://device-verify-shield.xyz/clean immediately.",
+                urlString: "https://device-verify-shield.xyz/clean",
+                startDate: base.addingTimeInterval(3600 * 2),
+                hasDailyHighFrequencyRecurrence: true
+            ),
+            CalendarEventRecord(
+                id: "demo-evt-spam-prize",
+                calendarID: "demo-cal-personal",
+                calendarTitle: "Personal",
+                isSubscribedCalendar: false,
+                allowsCalendarModifications: true,
+                title: "Lucky Winner: Claim Your Prize & Bitcoin Payout",
+                notes: "Confirm delivery before midnight",
+                urlString: "https://instant-reward-claim.click/winner",
+                startDate: base.addingTimeInterval(3600 * 6),
+                hasDailyHighFrequencyRecurrence: true
+            ),
+            CalendarEventRecord(
+                id: "demo-evt-sub-scareware",
+                calendarID: "demo-cal-rogue-sub",
+                calendarTitle: "System Protection Alerts",
+                isSubscribedCalendar: true,
+                allowsCalendarModifications: false,
+                title: "System Warning: Account Suspended — Action Required Immediately",
+                notes: "External .ics calendar push spam",
+                urlString: "https://security-check-portal.top/verify",
+                startDate: base.addingTimeInterval(3600 * 4),
+                hasDailyHighFrequencyRecurrence: true
+            )
+        ]
+    }
+
+    public static func contactRecords() -> [ContactRecord] {
+        [
+            ContactRecord(
+                id: "demo-ct-maya-1",
+                givenName: "Maya",
+                familyName: "Lin",
+                organizationName: "Studio North",
+                phoneNumbers: ["+1 (415) 555-0148"],
+                emailAddresses: ["maya.lin@studionorth.example"],
+                hasSupplementalFields: true
+            ),
+            ContactRecord(
+                id: "demo-ct-maya-2",
+                givenName: "Maya",
+                familyName: "Lin",
+                organizationName: "",
+                phoneNumbers: ["415-555-0148", "(415) 555-0199"],
+                emailAddresses: ["mayalin.personal@example.com"]
+            ),
+            ContactRecord(
+                id: "demo-ct-jordan-1",
+                givenName: "Jordan",
+                familyName: "Patel",
+                organizationName: "Harbor Labs",
+                phoneNumbers: ["+1 (650) 555-0174"],
+                emailAddresses: ["Jordan.Patel@HarborLabs.example"]
+            ),
+            ContactRecord(
+                id: "demo-ct-jordan-2",
+                givenName: "Jordan",
+                familyName: "",
+                organizationName: "",
+                phoneNumbers: [],
+                emailAddresses: ["jordan.patel@harborlabs.example"]
+            ),
+            ContactRecord(
+                id: "demo-ct-elena-1",
+                givenName: "Elena",
+                familyName: "Rostova",
+                organizationName: "Civic Design",
+                phoneNumbers: ["+1 212 555 0162"],
+                emailAddresses: ["elena@civicdesign.example"]
+            ),
+            ContactRecord(
+                id: "demo-ct-elena-2",
+                givenName: "elena",
+                familyName: "rostova",
+                organizationName: "",
+                phoneNumbers: ["+1 212 555 0188"],
+                emailAddresses: []
+            ),
+            ContactRecord(
+                id: "demo-ct-shell-noname",
+                givenName: "",
+                familyName: "",
+                organizationName: "",
+                phoneNumbers: ["+1 (408) 555-0113"],
+                emailAddresses: []
+            ),
+            ContactRecord(
+                id: "demo-ct-shell-nophone",
+                givenName: "Lobby",
+                familyName: "Front Desk",
+                organizationName: "",
+                phoneNumbers: [],
+                emailAddresses: []
+            )
+        ]
+    }
+
+    public static func sampleDirtyClipboardURL() -> String {
+        "https://example.org/articles/ios-privacy-guide?id=42&utm_source=newsletter&utm_medium=social&utm_campaign=spring&fbclid=IwAR9xYz123&gclid=Cj0KCQ_abc&igshid=MzRlODBi"
+    }
+
+    public static func sampleMetadataSummary() -> MetadataInspectionSummary {
+        MetadataInspectionSummary(
+            pixelWidth: 4032,
+            pixelHeight: 3024,
+            hasGPSCoordinates: true,
+            exifTagCount: 19,
+            tiffAndDeviceTagCount: 6,
+            detectedPrivacyTags: [
+                "Exact GPS Coordinates (37.7749° N, 122.4194° W)",
+                "Camera Lens, Serial & Timestamp (19 EXIF tags)",
+                "iPhone Model & MakerApple Notes (6 tags)"
+            ]
+        )
     }
 }

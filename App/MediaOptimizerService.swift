@@ -1,0 +1,189 @@
+import AVFoundation
+import Foundation
+import Photos
+import ClearMyiPhoneCore
+
+public enum MediaOptimizerError: Error, LocalizedError {
+    case assetNotFound
+    case avAssetUnavailable
+    case exportSessionUnavailable
+    case exportFailed(String)
+    case primaryPhotoResourceMissing
+
+    public var errorDescription: String? {
+        switch self {
+        case .assetNotFound: return "Photo Library asset could not be located."
+        case .avAssetUnavailable: return "Local video stream is unavailable offline."
+        case .exportSessionUnavailable: return "Hardware HEVC encoder could not be initialized for this clip."
+        case .exportFailed(let msg): return "Video compression failed: \(msg)"
+        case .primaryPhotoResourceMissing: return "Could not locate full-resolution still photo resource inside Live Photo."
+        }
+    }
+}
+
+/// Executes on-device hardware HEVC video compression (`AVAssetExportSession`) and Live Photo -> Still image
+/// extraction (`PHAssetResourceManager`) while preserving `creationDate` and `location`.
+public final class MediaOptimizerService: @unchecked Sendable {
+    public static let shared = MediaOptimizerService()
+    private init() {}
+
+    /// Compresses a local video `PHAsset` using hardware HEVC, saves the compressed clip to `PhotoKit`
+    /// preserving `creationDate` and `location`, and returns actual before/after byte metrics.
+    public func compressVideo(
+        candidate: MediaCandidate,
+        preset: VideoCompressionPreset
+    ) async throws -> MediaOptimizationOutcome {
+        let fetched = PHAsset.fetchAssets(withLocalIdentifiers: [candidate.id], options: nil)
+        guard let phAsset = fetched.firstObject else {
+            throw MediaOptimizerError.assetNotFound
+        }
+
+        let avAssetBox = try await requestLocalAVAsset(for: phAsset)
+        let avAsset = avAssetBox.asset
+
+        let preferredPreset: String
+        let fallbackPreset: String
+        switch preset {
+        case .hevc1080pBalanced:
+            preferredPreset = AVAssetExportPresetHEVC1920x1080
+            fallbackPreset = AVAssetExportPreset1920x1080
+        case .hevc4KHighEfficiency:
+            preferredPreset = AVAssetExportPresetHEVCHighestQuality
+            fallbackPreset = AVAssetExportPresetHighestQuality
+        }
+
+        let isPreferredCompatible = await AVAssetExportSession.compatibility(
+            ofExportPreset: preferredPreset,
+            with: avAsset,
+            outputFileType: .mov
+        )
+        let chosenPreset = isPreferredCompatible ? preferredPreset : fallbackPreset
+
+        guard let exportSession = AVAssetExportSession(asset: avAsset, presetName: chosenPreset) else {
+            throw MediaOptimizerError.exportSessionUnavailable
+        }
+
+        let tempURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ClearMyiPhone-HEVC-\(UUID().uuidString).mov")
+        try? FileManager.default.removeItem(at: tempURL)
+        defer { try? FileManager.default.removeItem(at: tempURL) }
+
+        exportSession.shouldOptimizeForNetworkUse = true
+        let outputType: AVFileType = exportSession.supportedFileTypes.contains(.mov) ? .mov : .mp4
+
+        try await exportSession.export(to: tempURL, as: outputType)
+
+        let values = try tempURL.resourceValues(forKeys: [.fileSizeKey])
+        let afterBytes = Int64(values.fileSize ?? 0)
+
+        let originalDate = phAsset.creationDate
+        let originalLocation = phAsset.location
+        let placeholderBox = SendableStringBox()
+
+        try await PHPhotoLibrary.shared().performChanges {
+            let creation = PHAssetCreationRequest.forAsset()
+            creation.creationDate = originalDate
+            creation.location = originalLocation
+            creation.addResource(with: .video, fileURL: tempURL, options: nil)
+            placeholderBox.value = creation.placeholderForCreatedAsset?.localIdentifier
+        }
+
+        return MediaOptimizationOutcome(
+            id: candidate.id,
+            title: candidate.title,
+            beforeBytes: candidate.byteSize,
+            afterBytes: afterBytes > 0 ? afterBytes : MediaOptimizerEngine.estimateVideoCompression(for: candidate, preset: preset).estimatedAfterBytes,
+            createdAssetIdentifier: placeholderBox.value
+        )
+    }
+
+    /// Extracts the full-resolution crisp still image resource from a Live Photo `PHAsset`, imports it as a standalone
+    /// still photo preserving `creationDate` and `location`, and returns before/after byte metrics.
+    public func extractStillFromLivePhoto(candidate: MediaCandidate) async throws -> MediaOptimizationOutcome {
+        let fetched = PHAsset.fetchAssets(withLocalIdentifiers: [candidate.id], options: nil)
+        guard let phAsset = fetched.firstObject else {
+            throw MediaOptimizerError.assetNotFound
+        }
+
+        let resources = PHAssetResource.assetResources(for: phAsset)
+        guard let photoResource = resources.first(where: { $0.type == .fullSizePhoto })
+            ?? resources.first(where: { $0.type == .photo })
+        else {
+            throw MediaOptimizerError.primaryPhotoResourceMissing
+        }
+
+        let ext = (photoResource.originalFilename as NSString).pathExtension
+        let safeExt = ext.isEmpty ? "heic" : ext
+        let tempURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ClearMyiPhone-Still-\(UUID().uuidString).\(safeExt)")
+        try? FileManager.default.removeItem(at: tempURL)
+        defer { try? FileManager.default.removeItem(at: tempURL) }
+
+        let reqOptions = PHAssetResourceRequestOptions()
+        reqOptions.isNetworkAccessAllowed = false
+
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            PHAssetResourceManager.default().writeData(
+                for: photoResource,
+                toFile: tempURL,
+                options: reqOptions
+            ) { error in
+                if let error {
+                    continuation.resume(throwing: error)
+                } else {
+                    continuation.resume(returning: ())
+                }
+            }
+        }
+
+        let values = try tempURL.resourceValues(forKeys: [.fileSizeKey])
+        let afterBytes = Int64(values.fileSize ?? 0)
+
+        let originalDate = phAsset.creationDate
+        let originalLocation = phAsset.location
+        let placeholderBox = SendableStringBox()
+
+        try await PHPhotoLibrary.shared().performChanges {
+            let creation = PHAssetCreationRequest.forAsset()
+            creation.creationDate = originalDate
+            creation.location = originalLocation
+            creation.addResource(with: .photo, fileURL: tempURL, options: nil)
+            placeholderBox.value = creation.placeholderForCreatedAsset?.localIdentifier
+        }
+
+        return MediaOptimizationOutcome(
+            id: candidate.id,
+            title: candidate.title,
+            beforeBytes: candidate.byteSize,
+            afterBytes: afterBytes > 0 ? afterBytes : MediaOptimizerEngine.estimateLivePhotoStillConversion(for: candidate).estimatedAfterBytes,
+            createdAssetIdentifier: placeholderBox.value
+        )
+    }
+
+    private func requestLocalAVAsset(for asset: PHAsset) async throws -> UncheckedAVAssetBox {
+        let options = PHVideoRequestOptions()
+        options.isNetworkAccessAllowed = false
+        options.deliveryMode = .highQualityFormat
+
+        return try await withCheckedThrowingContinuation { continuation in
+            var resumed = false
+            PHImageManager.default().requestAVAsset(forVideo: asset, options: options) { avAsset, _, _ in
+                guard !resumed else { return }
+                resumed = true
+                if let avAsset {
+                    continuation.resume(returning: UncheckedAVAssetBox(asset: avAsset))
+                } else {
+                    continuation.resume(throwing: MediaOptimizerError.avAssetUnavailable)
+                }
+            }
+        }
+    }
+}
+
+private struct UncheckedAVAssetBox: @unchecked Sendable {
+    let asset: AVAsset
+}
+
+private final class SendableStringBox: @unchecked Sendable {
+    var value: String?
+}

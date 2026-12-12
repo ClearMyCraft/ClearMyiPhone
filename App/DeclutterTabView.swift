@@ -22,6 +22,7 @@ struct DeclutterTabView: View {
                         welcomePermissionCard
                     } else {
                         heroReclaimCard
+                        quickToolsBentoRow
                         categoryBentoSection
                         safetyPledgeCard
                     }
@@ -206,6 +207,70 @@ struct DeclutterTabView: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Run Smart Declutter Scan")
+    }
+
+    private var quickToolsBentoRow: some View {
+        HStack(spacing: 11) {
+            Button {
+                viewModel.isSwipeSheetPresented = true
+            } label: {
+                GlassBentoCard(cornerRadius: 18, padding: 13, tint: AppTab.declutter.secondaryAurora) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack {
+                            Image(systemName: "hand.draw.fill")
+                                .font(.system(size: 15, weight: .bold))
+                                .foregroundStyle(AppTab.declutter.secondaryAurora)
+                            Spacer()
+                            Text("\(viewModel.swipeEngine.remainingCount) cards")
+                                .font(.system(size: 10, weight: .bold))
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 2.5)
+                                .background(Capsule().fill(Color.white.opacity(0.10)))
+                                .foregroundStyle(.white.opacity(0.88))
+                        }
+                        Text("Swipe Declutter")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(.white)
+                        Text("Fast left/right card deck with 1-tap Undo")
+                            .font(.system(size: 11))
+                            .foregroundStyle(AuroraPalette.textSecondary)
+                            .lineLimit(2)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+            .buttonStyle(.plain)
+
+            Button {
+                viewModel.isOptimizerSheetPresented = true
+            } label: {
+                GlassBentoCard(cornerRadius: 18, padding: 13, tint: Color(red: 0.98, green: 0.56, blue: 0.24)) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack {
+                            Image(systemName: "film.circle.fill")
+                                .font(.system(size: 15, weight: .bold))
+                                .foregroundStyle(Color(red: 0.98, green: 0.62, blue: 0.26))
+                            Spacer()
+                            Text("~\(ByteFormatting.string(fromByteCount: viewModel.estimatedOptimizerTotalSavingsBytes))")
+                                .font(.system(size: 10, weight: .bold))
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 2.5)
+                                .background(Capsule().fill(Color.white.opacity(0.10)))
+                                .foregroundStyle(AuroraPalette.keeperEmerald)
+                        }
+                        Text("HEVC & Live Still")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(.white)
+                        Text("Compress 4K clips & convert Live Photos")
+                            .font(.system(size: 11))
+                            .foregroundStyle(AuroraPalette.textSecondary)
+                            .lineLimit(2)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+            .buttonStyle(.plain)
+        }
     }
 
     private var categoryBentoSection: some View {

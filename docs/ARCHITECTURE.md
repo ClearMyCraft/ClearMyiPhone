@@ -1,6 +1,6 @@
 # ClearMyiPhone Architecture
 
-**ClearMyiPhone** separates platform-agnostic scanning, perceptual hashing, and deduplication math (`ClearMyiPhoneCore`) from the iOS SwiftUI + PhotoKit presentation layer (`App/`).
+**ClearMyiPhone** separates platform-agnostic scanning, perceptual hashing, deduplication, contact/calendar heuristics, and metadata scrubbing (`ClearMyiPhoneCore`) from the iOS 17+ SwiftUI + Apple-framework presentation layer (`App/`).
 
 ```
 ClearMyiPhone/
@@ -9,51 +9,54 @@ ClearMyiPhone/
 │   ├── Models.swift                   # Sendable value types, byte formatting & cluster models
 │   ├── PerceptualHasher.swift         # 64-bit dHash (9x8 BT.709 luminance) + 2D Laplacian sharpness
 │   ├── PhotoDeclutterEngine.swift     # Union-Find burst clustering, Best Shot ranking & categorization
+│   ├── SwipeDeclutterEngine.swift     # Fast card-swipe state machine, Month buckets, Undo & Staged Savings
+│   ├── MediaOptimizerEngine.swift     # Hardware HEVC compression & Live Photo -> Still savings math
+│   ├── CalendarSpamScanner.swift      # Scareware keyword, phishing TLD & rogue subscription detector
+│   ├── ContactsDeclutterEngine.swift  # Phone/email/name normalization, merge preview & .vcf Backup Vault
+│   ├── PrivacyHygieneEngine.swift     # ImageIO EXIF/GPS scrubber, PDFKit cleaner & tracking-URL sanitizer
 │   ├── FilesScanner.swift             # 3-stage SHA-256 exact file deduplicator & stale/large detector
 │   ├── ProtectedVaultStore.swift      # Persistent JSON exclusion vault for asset IDs & file paths
 │   ├── StorageHealthMonitor.swift     # APFS important vs. opportunistic purgeable cache & thermal monitor
-│   └── DemoLibrary.swift              # Deterministic synthetic iPhone 16 Pro dataset for --demo mode
-├── App/                               # Native iOS 17+ SwiftUI + PhotoKit app sources
+│   └── DemoLibrary.swift              # Deterministic synthetic iPhone dataset for --demo mode
+├── App/                               # Native iOS 17+ SwiftUI + Apple-framework app sources
 │   ├── ClearMyiPhoneApp.swift         # @main entry point & translucent dark tab chrome
 │   ├── AuroraTheme.swift              # #090a14 obsidian canvas, section aurora glows & glass bento cards
 │   ├── PhotoLibraryScanner.swift      # Local PHAsset / PHAssetResource / PHCachingImageManager bridge
+│   ├── MediaOptimizerService.swift    # AVAssetExportSession HEVC encoder & PHAssetResourceManager still extractor
+│   ├── CalendarSpamService.swift      # EventKit full-access scanner & batch spam event remover
+│   ├── ContactsDeclutterService.swift # Contacts scanner enforcing mandatory .vcf snapshot before CNSaveRequest
 │   ├── ProceduralThumbnailView.swift  # Live PhotoKit thumbnails + vector scenes for --demo mode
 │   ├── AppViewModel.swift             # @MainActor @Observable coordinator & security-scoped bookmarks
-│   ├── RootTabView.swift              # 4-tab layout (Declutter, Similar, Files, Health)
-│   ├── DeclutterTabView.swift         # Hero reclaim summary, animated Scan orb & category bento list
+│   ├── RootTabView.swift              # 5-tab layout (Declutter, Similar, Files, Shield, Health)
+│   ├── DeclutterTabView.swift         # Hero reclaim summary, Swipe & HEVC bento cards, category list
+│   ├── SwipeDeclutterView.swift       # 60/120fps drag-swipe photo deck with haptics & 1-tap Undo
+│   ├── MediaOptimizerSheet.swift      # HEVC preset compressor & batch Live Photo -> Still converter
 │   ├── SimilarTabView.swift           # Side-by-side Best Shot (Kept) vs. duplicate burst cards
 │   ├── FilesTabView.swift             # On My iPhone folder importer & SHA-256 duplicate reviewer
+│   ├── ShieldTabView.swift            # Calendar shield, Contacts .vcf merger, EXIF scrubber & link cleaner
 │   ├── HealthTabView.swift            # APFS used / purgeable / free bar, thermal & power telemetry
 │   └── ProtectedVaultSheet.swift      # Exclusions vault & Demo Library toggle
 ├── Tools/
-│   └── MakeIcon.swift                 # Composites LogoSource.png onto opaque #0b0c18 AppIcon1024.png
+│   ├── MakeIcon.swift                 # Composites LogoSource.png onto opaque #0b0c18 AppIcon1024.png
+│   └── MakeHeroBanners.swift          # Generates dark & light README hero banners from real screenshots
 └── scripts/
     ├── build_ios.sh                   # Compiles Simulator .app and ad-hoc signed Device .ipa via swiftc
     └── package.sh                     # Produces versioned .ipa, Simulator .zip, and SHA256SUMS.txt
 ```
 
-## On-Device Algorithms
+## Core On-Device Subsystems
 
-### 1. 64-Bit Perceptual Difference Hash (`dHash`) & Union-Find Burst Clustering
-Each photo is rasterized locally via `PHCachingImageManager` (`isNetworkAccessAllowed = false`) into a small `48×48` RGBA buffer, downsampled into a `9×8` BT.709 luminance grid, and converted into a 64-bit horizontal gradient bitmask (`left > right`). Pairwise comparison uses a single hardware `POPCNT` instruction (`(lhs ^ rhs).nonzeroBitCount`).
+### 1. 64-Bit Perceptual Difference Hash (`dHash`), Laplacian Blur & Swipe Deck
+Each photo is rasterized locally via `PHCachingImageManager` (`isNetworkAccessAllowed = false`) into a `48×48` RGBA buffer, downsampled into a `9×8` BT.709 luminance grid, and converted into a 64-bit horizontal gradient bitmask. Pairwise comparison uses hardware `POPCNT` (`(lhs ^ rhs).nonzeroBitCount`), while `BlurAnalyzer` convolves interior pixels with a discrete 2D Laplacian kernel to flag out-of-focus captures (`< 18.0`) and lock each burst cluster's sharpest image as **Best Shot · Kept**.
 
-`PhotoDeclutterEngine` groups photos via Union-Find when either:
-- **Burst / Visual Similarity**: Hamming distance `<= 10` bits within a `4-hour` capture window, or
-- **Saved / Re-shared Duplicate**: Hamming distance `<= 3` bits across arbitrary timestamps.
+`SwipeDeclutterEngine` drives the fast card-swipe review loop with O(1) Undo stack restoration and deferred staging so zero deletions occur until the user explicitly commits staged cards to **iOS Recently Deleted**.
 
-Within each cluster, every member is scored by `qualityRankScore` (2D Laplacian sharpness + megapixel bonus + Live Photo bonus). The top-ranked photo is locked as **Best Shot · Kept** and excluded from default cleanup selections.
+### 2. Hardware HEVC Video Compression & Live Photo → Still Extraction
+`MediaOptimizerService` re-encodes large 4K60/ProRes videos locally via `AVAssetExportSession` (`AVAssetExportPresetHEVC1920x1080` / `AVAssetExportPresetHEVCHighestQuality`), preserving `PHAsset.creationDate` and `location` on the newly created asset. For Live Photos, `PHAssetResourceManager` streams the primary full-resolution still photo resource without the paired motion video clip, saving ~68% per Live Photo.
 
-### 2. 2D Laplacian Edge-Variance Blur Detection
-`BlurAnalyzer` convolves interior luminance pixels with the discrete 2D Laplacian kernel `[0, 1, 0; 1, -4, 1; 0, 1, 0]` and measures response variance. Focused edges yield high variance (`30–98`), whereas pocket triggers and motion-smeared shots collapse below `18.0` and surface for opt-in review.
+### 3. Calendar Spam Shield & Contacts Mandatory `.vcf` Merger
+- **Calendar Shield (`EventKit`)**: Inspects subscribed calendars, event titles, notes, URLs, and daily recurrence rules against on-device scareware keywords and high-abuse TLDs, batch-removing writable spam series and guiding unsubscription of read-only external `.ics` feeds.
+- **Contacts Merger (`Contacts`)**: Clusters contacts by normalized 10-digit phone numbers, lowercased emails, and folded full names. Before executing any `CNSaveRequest`, `ContactsDeclutterService` serializes all contacts via `CNContactVCardSerialization` and persists a verified `.vcf` recovery snapshot in `ContactsBackupVault`.
 
-### 3. Flash-Friendly 3-Stage SHA-256 File Deduplication
-To avoid hashing multi-gigabyte unique videos inside `On My iPhone`, `FilesScanner` filters candidates in three stages:
-1. **Exact Byte Size**: Files with unique sizes are eliminated in `O(1)` metadata time.
-2. **16 KB Head + Tail Pre-Fingerprint**: Same-size files hash only their first `8 KB` and final `8 KB`.
-3. **Full Streaming SHA-256**: Only pre-fingerprint collisions stream full `64 KB` chunks through `CryptoKit.SHA256`, keeping the earliest-modified file untouched and flagging only redundant copies.
-
-## Safety & Privacy Guarantees
-
-- **Zero Network Calls**: No `URLSession`, sockets, WebViews, or third-party dependencies exist anywhere in the codebase.
-- **iOS Recently Deleted (30-Day Recovery)**: Media cleanup calls `PHAssetChangeRequest.deleteAssets`, which always triggers Apple's system-level confirmation sheet and moves items to **Recently Deleted** rather than permanently erasing them.
-- **Protected Vault**: Any asset ID or file path added to `ProtectedVaultStore` is filtered out before clustering or file reporting runs.
+### 4. ImageIO EXIF / GPS Scrubber, PDF Cleaner & Tracking-URL Sanitizer
+`PrivacyHygieneEngine` writes decoded `CGImage` pixels into a fresh `CGImageDestination` container with `{GPS}`, `{Exif}`, `{ExifAux}`, `{TIFF}`, `{IPTCDictionary}`, and `{MakerApple}` explicitly nulled out, strips `PDFDocument` author/creator attributes, and strips `utm_*`, `fbclid`, `gclid`, `igshid`, `si`, `mc_eid`, `_hsenc`, and `mkt_tok` parameters from copied URLs.

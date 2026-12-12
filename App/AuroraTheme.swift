@@ -5,6 +5,7 @@ public enum AppTab: String, CaseIterable, Identifiable, Sendable {
     case declutter
     case similar
     case files
+    case shield
     case health
 
     public var id: String { rawValue }
@@ -14,6 +15,7 @@ public enum AppTab: String, CaseIterable, Identifiable, Sendable {
         case .declutter: return "Declutter"
         case .similar: return "Similar"
         case .files: return "Files"
+        case .shield: return "Shield"
         case .health: return "Health"
         }
     }
@@ -23,6 +25,7 @@ public enum AppTab: String, CaseIterable, Identifiable, Sendable {
         case .declutter: return "sparkles.rectangle.stack.fill"
         case .similar: return "square.on.square.badge.person.crop"
         case .files: return "folder.fill.badge.gearshape"
+        case .shield: return "checkmark.shield.fill"
         case .health: return "waveform.path.ecg.rectangle.fill"
         }
     }
@@ -32,6 +35,7 @@ public enum AppTab: String, CaseIterable, Identifiable, Sendable {
         case .declutter: return Color(red: 0.62, green: 0.28, blue: 0.98) // Violet
         case .similar:   return Color(red: 0.31, green: 0.36, blue: 0.96) // Indigo
         case .files:     return Color(red: 0.97, green: 0.43, blue: 0.16) // Coral
+        case .shield:    return Color(red: 0.14, green: 0.52, blue: 0.98) // Sapphire
         case .health:    return Color(red: 0.07, green: 0.74, blue: 0.54) // Emerald
         }
     }
@@ -41,6 +45,7 @@ public enum AppTab: String, CaseIterable, Identifiable, Sendable {
         case .declutter: return Color(red: 0.94, green: 0.30, blue: 0.62) // Pink
         case .similar:   return Color(red: 0.04, green: 0.74, blue: 0.86) // Cyan
         case .files:     return Color(red: 0.96, green: 0.66, blue: 0.14) // Amber
+        case .shield:    return Color(red: 0.20, green: 0.84, blue: 0.94) // Sky Cyan
         case .health:    return Color(red: 0.08, green: 0.72, blue: 0.74) // Teal
         }
     }

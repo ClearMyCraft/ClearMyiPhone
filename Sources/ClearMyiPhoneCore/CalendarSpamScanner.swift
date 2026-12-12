@@ -1,0 +1,281 @@
+import Foundation
+
+public struct CalendarRecord: Identifiable, Hashable, Codable, Sendable {
+    public let id: String
+    public let title: String
+    public let sourceTitle: String
+    public let isSubscribed: Bool
+    public let allowsContentModifications: Bool
+
+    public init(
+        id: String,
+        title: String,
+        sourceTitle: String,
+        isSubscribed: Bool,
+        allowsContentModifications: Bool
+    ) {
+        self.id = id
+        self.title = title
+        self.sourceTitle = sourceTitle
+        self.isSubscribed = isSubscribed
+        self.allowsContentModifications = allowsContentModifications
+    }
+}
+
+public struct CalendarEventRecord: Identifiable, Hashable, Codable, Sendable {
+    public let id: String
+    public let calendarID: String
+    public let calendarTitle: String
+    public let isSubscribedCalendar: Bool
+    public let allowsCalendarModifications: Bool
+    public let title: String
+    public let notes: String?
+    public let urlString: String?
+    public let location: String?
+    public let startDate: Date
+    public let hasDailyHighFrequencyRecurrence: Bool
+
+    public init(
+        id: String,
+        calendarID: String,
+        calendarTitle: String,
+        isSubscribedCalendar: Bool,
+        allowsCalendarModifications: Bool,
+        title: String,
+        notes: String? = nil,
+        urlString: String? = nil,
+        location: String? = nil,
+        startDate: Date,
+        hasDailyHighFrequencyRecurrence: Bool = false
+    ) {
+        self.id = id
+        self.calendarID = calendarID
+        self.calendarTitle = calendarTitle
+        self.isSubscribedCalendar = isSubscribedCalendar
+        self.allowsCalendarModifications = allowsCalendarModifications
+        self.title = title
+        self.notes = notes
+        self.urlString = urlString
+        self.location = location
+        self.startDate = startDate
+        self.hasDailyHighFrequencyRecurrence = hasDailyHighFrequencyRecurrence
+    }
+}
+
+public enum CalendarSpamReason: String, CaseIterable, Codable, Sendable, Hashable {
+    case scarewareOrPhishingKeyword
+    case suspiciousLinkDomain
+    case unfamiliarSubscribedCalendar
+    case highFrequencyDailySpamAlert
+
+    public var badgeTitle: String {
+        switch self {
+        case .scarewareOrPhishingKeyword: return "Scareware / Phishing Text"
+        case .suspiciousLinkDomain: return "Suspicious Link Domain"
+        case .unfamiliarSubscribedCalendar: return "Rogue Subscribed Calendar"
+        case .highFrequencyDailySpamAlert: return "Daily Spam Recurrence"
+        }
+    }
+}
+
+public struct CalendarSpamFinding: Identifiable, Hashable, Sendable {
+    public let id: String
+    public let event: CalendarEventRecord
+    public let reasons: Set<CalendarSpamReason>
+    public let matchedIndicator: String
+
+    public init(
+        event: CalendarEventRecord,
+        reasons: Set<CalendarSpamReason>,
+        matchedIndicator: String
+    ) {
+        self.id = event.id
+        self.event = event
+        self.reasons = reasons
+        self.matchedIndicator = matchedIndicator
+    }
+
+    public var canRemoveDirectly: Bool {
+        event.allowsCalendarModifications
+    }
+}
+
+public struct CalendarSpamReport: Sendable, Equatable {
+    public let suspiciousSubscribedCalendars: [CalendarRecord]
+    public let flaggedEvents: [CalendarSpamFinding]
+
+    public init(
+        suspiciousSubscribedCalendars: [CalendarRecord],
+        flaggedEvents: [CalendarSpamFinding]
+    ) {
+        self.suspiciousSubscribedCalendars = suspiciousSubscribedCalendars
+        self.flaggedEvents = flaggedEvents
+    }
+
+    public var removableEvents: [CalendarSpamFinding] {
+        flaggedEvents.filter(\.canRemoveDirectly)
+    }
+
+    public var readOnlySubscriptionEvents: [CalendarSpamFinding] {
+        flaggedEvents.filter { !$0.canRemoveDirectly }
+    }
+
+    public var totalThreatCount: Int {
+        flaggedEvents.count + suspiciousSubscribedCalendars.count
+    }
+}
+
+/// On-device heuristic detector for rogue `.ics` calendar subscriptions, fake virus scareware alerts, and phishing links.
+public enum CalendarSpamScanner {
+    private static let scarewareKeywords: [String] = [
+        "virus",
+        "infected",
+        "iphone security",
+        "security alert",
+        "security warning",
+        "system warning",
+        "system protection",
+        "device protection",
+        "tap to clean",
+        "clean your iphone",
+        "iphone is hacked",
+        "malware",
+        "trojan",
+        "claim your prize",
+        "you won",
+        "lucky winner",
+        "free reward",
+        "bitcoin payout",
+        "crypto reward",
+        "btc transfer",
+        "account suspended",
+        "warranty expired",
+        "action required immediately"
+    ]
+
+    private static let suspiciousTLDs: [String] = [
+        ".xyz", ".top", ".click", ".loan", ".work", ".gq", ".tk", ".ml", ".cf", ".buzz", ".icu", ".monster", ".rest"
+    ]
+
+    private static let trustedSubscriptionKeywords: [String] = [
+        "holidays", "us holidays", "uk holidays", "birthdays", "siri", "sports", "apple", "school", "university"
+    ]
+
+    public static func analyze(
+        calendars: [CalendarRecord],
+        events: [CalendarEventRecord]
+    ) -> CalendarSpamReport {
+        var flaggedEvents: [CalendarSpamFinding] = []
+        var suspiciousCalendarIDs = Set<String>()
+
+        for cal in calendars where cal.isSubscribed {
+            let lowerTitle = "\(cal.title) \(cal.sourceTitle)".lowercased()
+            let matchesTrusted = trustedSubscriptionKeywords.contains { lowerTitle.contains($0) }
+            let hasKeyword = scarewareKeywords.contains { lowerTitle.contains($0) }
+            if hasKeyword || !matchesTrusted {
+                suspiciousCalendarIDs.insert(cal.id)
+            }
+        }
+
+        // Deduplicate recurring instances with same calendarID + title so 365 daily spam instances display cleanly
+        var seenRecurringSignature = Set<String>()
+
+        for event in events {
+            let signature = "\(event.calendarID)|\(event.title.lowercased().trimmingCharacters(in: .whitespacesAndNewlines))"
+            if event.hasDailyHighFrequencyRecurrence && !seenRecurringSignature.insert(signature).inserted {
+                continue
+            }
+
+            var reasons = Set<CalendarSpamReason>()
+            var matchedIndicator = ""
+
+            let combinedText = [
+                event.title,
+                event.notes ?? "",
+                event.location ?? "",
+                event.urlString ?? ""
+            ].joined(separator: " ").lowercased()
+
+            if let hit = scarewareKeywords.first(where: { combinedText.contains($0) }) {
+                reasons.insert(.scarewareOrPhishingKeyword)
+                matchedIndicator = "Matched “\(hit)”"
+            }
+
+            if let sketchyHost = detectSuspiciousDomain(in: combinedText, explicitURL: event.urlString) {
+                reasons.insert(.suspiciousLinkDomain)
+                if matchedIndicator.isEmpty {
+                    matchedIndicator = "Phishing TLD (\(sketchyHost))"
+                }
+            }
+
+            if event.isSubscribedCalendar && suspiciousCalendarIDs.contains(event.calendarID) {
+                // Flag subscribed events if they have daily alerts, links, or suspicious calendar title
+                if !reasons.isEmpty || event.hasDailyHighFrequencyRecurrence || (event.urlString?.isEmpty == false) {
+                    reasons.insert(.unfamiliarSubscribedCalendar)
+                    if matchedIndicator.isEmpty {
+                        matchedIndicator = "Subscribed: \(event.calendarTitle)"
+                    }
+                }
+            }
+
+            if event.hasDailyHighFrequencyRecurrence && (!reasons.isEmpty || event.isSubscribedCalendar || (event.urlString?.isEmpty == false)) {
+                reasons.insert(.highFrequencyDailySpamAlert)
+                if matchedIndicator.isEmpty {
+                    matchedIndicator = "High-frequency daily alert"
+                }
+            }
+
+            if !reasons.isEmpty {
+                suspiciousCalendarIDs.insert(event.calendarID)
+                flaggedEvents.append(
+                    CalendarSpamFinding(
+                        event: event,
+                        reasons: reasons,
+                        matchedIndicator: matchedIndicator
+                    )
+                )
+            }
+        }
+
+        let flaggedSubscribedCals = calendars.filter { cal in
+            cal.isSubscribed && suspiciousCalendarIDs.contains(cal.id)
+        }
+
+        return CalendarSpamReport(
+            suspiciousSubscribedCalendars: flaggedSubscribedCals,
+            flaggedEvents: flaggedEvents
+        )
+    }
+
+    private static func detectSuspiciousDomain(in combinedLowerText: String, explicitURL: String?) -> String? {
+        var candidateURLs: [String] = []
+        if let explicitURL, !explicitURL.isEmpty {
+            candidateURLs.append(explicitURL.lowercased())
+        }
+
+        // Extract http(s):// tokens from text
+        let tokens = combinedLowerText.components(separatedBy: .whitespacesAndNewlines)
+        for token in tokens where token.contains("http://") || token.contains("https://") || token.contains("www.") {
+            candidateURLs.append(token)
+        }
+
+        for raw in candidateURLs {
+            let trimmed = raw.trimmingCharacters(in: CharacterSet(charactersIn: ".,;:!?)<>\"'"))
+            let host: String
+            if let url = URL(string: trimmed), let h = url.host?.lowercased() {
+                host = h
+            } else {
+                host = trimmed
+            }
+            if host.contains("xn--") {
+                return host
+            }
+            for tld in suspiciousTLDs {
+                if host.hasSuffix(tld) || host.contains("\(tld)/") || host.contains("\(tld)?") {
+                    return host
+                }
+            }
+        }
+        return nil
+    }
+}

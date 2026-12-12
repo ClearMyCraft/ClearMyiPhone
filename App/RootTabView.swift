@@ -25,6 +25,12 @@ struct RootTabView: View {
                     }
                     .tag(AppTab.files)
 
+                ShieldTabView(viewModel: viewModel)
+                    .tabItem {
+                        Label(AppTab.shield.title, systemImage: AppTab.shield.symbolName)
+                    }
+                    .tag(AppTab.shield)
+
                 HealthTabView(viewModel: viewModel)
                     .tabItem {
                         Label(AppTab.health.title, systemImage: AppTab.health.symbolName)
@@ -52,13 +58,21 @@ struct RootTabView: View {
                 )
                 .shadow(color: .black.opacity(0.35), radius: 12, y: 6)
                 .padding(.horizontal, 18)
-                .padding(.bottom, 64)
+                .padding(.bottom, 74)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
         .animation(.spring(response: 0.35, dampingFraction: 0.82), value: viewModel.toastMessage)
         .sheet(item: $viewModel.activeCategoryDetail) { category in
             CategoryDetailSheet(viewModel: viewModel, category: category)
+                .preferredColorScheme(.dark)
+        }
+        .sheet(isPresented: $viewModel.isSwipeSheetPresented) {
+            SwipeDeclutterView(viewModel: viewModel)
+                .preferredColorScheme(.dark)
+        }
+        .sheet(isPresented: $viewModel.isOptimizerSheetPresented) {
+            MediaOptimizerSheet(viewModel: viewModel)
                 .preferredColorScheme(.dark)
         }
         .sheet(isPresented: $viewModel.isVaultSheetPresented) {

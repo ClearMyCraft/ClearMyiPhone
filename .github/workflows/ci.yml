@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    name: Build & test
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Show toolchain
+        run: |
+          xcodebuild -version
+          swift --version
+          xcrun --sdk iphonesimulator --show-sdk-path
+          xcrun --sdk iphoneos --show-sdk-path
+
+      - name: Cache SwiftPM build
+        uses: actions/cache@v6
+        with:
+          path: .build
+          key: spm-${{ runner.os }}-${{ hashFiles('Package.swift') }}-${{ hashFiles('Sources/**/*.swift') }}
+          restore-keys: |
+            spm-${{ runner.os }}-${{ hashFiles('Package.swift') }}-
+            spm-${{ runner.os }}-
+
+      - name: Run Swift 6 core unit tests
+        run: swift test --parallel
+
+      - name: Build iOS Simulator .app & iOS Device .ipa
+        run: ./scripts/build_ios.sh
+
+      - name: Verify bundles & plists
+        run: |
+          codesign --verify --verbose build/ClearMyiPhone-Sim.app
+          codesign --verify --verbose build/Payload/ClearMyiPhone.app
+          lipo -info build/ClearMyiPhone-Sim.app/ClearMyiPhone
+          lipo -info build/Payload/ClearMyiPhone.app/ClearMyiPhone
+          plutil -lint build/ClearMyiPhone-Sim.app/Info.plist
+          plutil -lint build/Payload/ClearMyiPhone.app/Info.plist
+
+      - name: Package release artifacts
+        run: ./scripts/package.sh "0.0.0-ci.${{ github.run_number }}"
+
+      - name: Upload CI build artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: ClearMyiPhone-ci-${{ github.run_number }}
+          path: |
+            dist/*.ipa
+            dist/*.zip
+            dist/SHA256SUMS.txt
+          retention-days: 14

@@ -1,0 +1,320 @@
+import SwiftUI
+import UniformTypeIdentifiers
+import ClearMyiPhoneCore
+
+struct FilesTabView: View {
+    @Bindable var viewModel: AppViewModel
+    @State private var isFolderImporterPresented = false
+    @State private var showDeleteConfirmation = false
+
+    var body: some View {
+        ZStack {
+            AuroraBackgroundView(tab: .files)
+
+            ScrollView(showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 15) {
+                    TopHeaderBar(
+                        subtitle: "On My iPhone · Downloads & SHA-256 Deduplicator",
+                        isDemoMode: viewModel.isDemoMode,
+                        protectedCount: viewModel.protectedEntries.count,
+                        onOpenVault: { viewModel.isVaultSheetPresented = true }
+                    )
+
+                    filesHeroCard
+                    filterPillsStrip
+
+                    if viewModel.filteredFileItems.isEmpty {
+                        emptyFilesCard
+                    } else {
+                        VStack(spacing: 10) {
+                            ForEach(viewModel.filteredFileItems) { item in
+                                fileItemCard(item)
+                            }
+                        }
+                    }
+                }
+                .padding(.horizontal, 18)
+                .padding(.top, 10)
+                .padding(.bottom, 18)
+            }
+            .safeAreaInset(edge: .bottom) {
+                if viewModel.selectedFilesBytes > 0 {
+                    filesCleanupDock
+                }
+            }
+        }
+        .fileImporter(
+            isPresented: $isFolderImporterPresented,
+            allowedContentTypes: [.folder],
+            allowsMultipleSelection: false
+        ) { result in
+            if case .success(let urls) = result, let first = urls.first {
+                viewModel.handlePickedFolder(first)
+            }
+        }
+        .alert("Remove Selected Files?", isPresented: $showDeleteConfirmation) {
+            Button("Cancel", role: .cancel) {}
+            Button("Remove \(viewModel.selectedFileIDs.count) Files", role: .destructive) {
+                viewModel.removeSelectedFiles()
+            }
+        } message: {
+            Text(viewModel.isDemoMode
+                 ? "Demo Mode is active — this safely simulates reclaiming \(ByteFormatting.string(fromByteCount: viewModel.selectedFilesBytes))."
+                 : "Removes \(viewModel.selectedFileIDs.count) selected files (\(ByteFormatting.string(fromByteCount: viewModel.selectedFilesBytes))) from On My iPhone.")
+        }
+    }
+
+    private var filesHeroCard: some View {
+        GlassBentoCard(cornerRadius: 22, padding: 17, tint: AppTab.files.primaryAurora) {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(alignment: .top) {
+                    VStack(alignment: .leading, spacing: 5) {
+                        HStack(spacing: 6) {
+                            Image(systemName: "externaldrive.fill.badge.timemachine")
+                                .font(.system(size: 11, weight: .bold))
+                                .foregroundStyle(AppTab.files.secondaryAurora)
+                            Text("DOWNLOADS & ARCHIVES")
+                                .font(.system(size: 11, weight: .bold))
+                                .tracking(0.9)
+                                .foregroundStyle(AuroraPalette.textSecondary)
+                        }
+
+                        Text(ByteFormatting.string(fromByteCount: viewModel.totalFilesClutterBytes))
+                            .font(.system(size: 32, weight: .bold))
+                            .foregroundStyle(AppTab.files.heroMetricGradient)
+
+                        Text(viewModel.scannedFolderLabels.isEmpty
+                             ? "Pick Downloads or any On My iPhone folder"
+                             : "Scanned: \(viewModel.scannedFolderLabels.joined(separator: " · "))")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(.white.opacity(0.84))
+                            .lineLimit(1)
+                    }
+
+                    Spacer()
+
+                    Button {
+                        isFolderImporterPresented = true
+                    } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: "folder.badge.plus")
+                                .font(.system(size: 13, weight: .semibold))
+                            Text("Pick Folder")
+                                .font(.system(size: 12, weight: .semibold))
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                        .background(Capsule().fill(AppTab.files.accentGradient))
+                        .foregroundStyle(.white)
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                HStack(spacing: 14) {
+                    statChip(
+                        icon: "doc.on.doc.fill",
+                        text: "\(viewModel.fileItems.filter { $0.reasons.contains(.exactDuplicate) }.count) exact SHA-256 dupes"
+                    )
+                    statChip(
+                        icon: "clock.arrow.circlepath",
+                        text: "\(viewModel.fileItems.filter { $0.reasons.contains(.staleDownload) }.count) stale >= 60d"
+                    )
+                }
+            }
+        }
+    }
+
+    private func statChip(icon: String, text: String) -> some View {
+        HStack(spacing: 5) {
+            Image(systemName: icon)
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(AppTab.files.secondaryAurora)
+            Text(text)
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(AuroraPalette.textSecondary)
+        }
+        .padding(.horizontal, 9)
+        .padding(.vertical, 5)
+        .background(Capsule().fill(Color.white.opacity(0.06)))
+    }
+
+    private var filterPillsStrip: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(AppViewModel.FileFilterOption.allCases) { option in
+                    let active = viewModel.fileFilter == option
+                    Button {
+                        viewModel.fileFilter = option
+                    } label: {
+                        Text(option.rawValue)
+                            .font(.system(size: 12, weight: active ? .semibold : .medium))
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 7)
+                            .background(
+                                Capsule().fill(
+                                    active
+                                        ? AnyShapeStyle(AppTab.files.accentGradient)
+                                        : AnyShapeStyle(Color.white.opacity(0.07))
+                                )
+                            )
+                            .overlay(
+                                Capsule().strokeBorder(Color.white.opacity(active ? 0.28 : 0.12), lineWidth: 0.7)
+                            )
+                            .foregroundStyle(.white.opacity(active ? 1.0 : 0.78))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+
+    private var emptyFilesCard: some View {
+        GlassBentoCard(cornerRadius: 20, padding: 22) {
+            VStack(spacing: 10) {
+                Image(systemName: "folder.badge.questionmark")
+                    .font(.system(size: 28))
+                    .foregroundStyle(AppTab.files.secondaryAurora)
+                Text("No Matching File Clutter")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(.white)
+                Text("Tap Pick Folder to grant security-scoped access to On My iPhone → Downloads, or try the Demo Library.")
+                    .font(.system(size: 13))
+                    .foregroundStyle(AuroraPalette.textSecondary)
+                    .multilineTextAlignment(.center)
+            }
+            .frame(maxWidth: .infinity)
+        }
+    }
+
+    private func fileItemCard(_ item: FileClutterItem) -> some View {
+        let isSelected = viewModel.selectedFileIDs.contains(item.id)
+        let sortedReasons = FileClutterReason.allCases.filter { item.reasons.contains($0) }
+
+        return GlassBentoCard(cornerRadius: 17, padding: 13) {
+            HStack(alignment: .top, spacing: 11) {
+                Button {
+                    viewModel.toggleFileSelection(item.id)
+                } label: {
+                    Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                        .font(.system(size: 21, weight: .semibold))
+                        .foregroundStyle(
+                            isSelected
+                                ? AnyShapeStyle(AppTab.files.accentGradient)
+                                : AnyShapeStyle(Color.white.opacity(0.32))
+                        )
+                }
+                .buttonStyle(.plain)
+                .padding(.top, 2)
+
+                VStack(alignment: .leading, spacing: 5) {
+                    HStack {
+                        Text(item.fileName)
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .lineLimit(1)
+                        Spacer()
+                        Text(item.formattedSize)
+                            .font(.system(size: 14, weight: .bold))
+                            .foregroundStyle(.white)
+                    }
+
+                    Text(item.relativePath)
+                        .font(.system(size: 11, weight: .regular, design: .monospaced))
+                        .foregroundStyle(AuroraPalette.textSecondary)
+                        .lineLimit(1)
+
+                    if let orig = item.duplicateOfRelativePath {
+                        HStack(spacing: 4) {
+                            Image(systemName: "equal.circle.fill")
+                                .font(.system(size: 10))
+                                .foregroundStyle(AppTab.files.secondaryAurora)
+                            Text("Exact copy of \(orig) (original kept)")
+                                .font(.system(size: 11, weight: .medium))
+                                .foregroundStyle(AppTab.files.secondaryAurora)
+                                .lineLimit(1)
+                        }
+                    }
+
+                    HStack(spacing: 6) {
+                        ForEach(sortedReasons, id: \.rawValue) { reason in
+                            Text(reason.badgeTitle)
+                                .font(.system(size: 10, weight: .semibold))
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 3)
+                                .background(
+                                    Capsule().fill(
+                                        reason == .exactDuplicate
+                                            ? AppTab.files.primaryAurora.opacity(0.22)
+                                            : Color.white.opacity(0.08)
+                                    )
+                                )
+                                .foregroundStyle(
+                                    reason == .exactDuplicate
+                                        ? AppTab.files.secondaryAurora
+                                        : AuroraPalette.textSecondary
+                                )
+                        }
+
+                        Spacer()
+
+                        Button {
+                            viewModel.protectFile(item)
+                        } label: {
+                            HStack(spacing: 3) {
+                                Image(systemName: "lock.shield")
+                                Text("Protect")
+                            }
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(AuroraPalette.keeperEmerald)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+        }
+    }
+
+    private var filesCleanupDock: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("\(viewModel.selectedFileIDs.count) files selected")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(AuroraPalette.textSecondary)
+                Text("Reclaim \(ByteFormatting.string(fromByteCount: viewModel.selectedFilesBytes))")
+                    .font(.system(size: 16, weight: .bold))
+                    .foregroundStyle(.white)
+            }
+
+            Spacer()
+
+            Button {
+                showDeleteConfirmation = true
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "trash.fill")
+                        .font(.system(size: 13, weight: .bold))
+                    Text("Remove Files")
+                        .font(.system(size: 14, weight: .semibold))
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 11)
+                .background(Capsule().fill(AppTab.files.accentGradient))
+                .foregroundStyle(.white)
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .background(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .fill(.ultraThinMaterial)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 20, style: .continuous)
+                        .strokeBorder(Color.white.opacity(0.20), lineWidth: 0.9)
+                )
+        )
+        .shadow(color: .black.opacity(0.45), radius: 16, y: 8)
+        .padding(.horizontal, 16)
+        .padding(.bottom, 10)
+    }
+}

@@ -1,0 +1,114 @@
+name: Release
+
+# Builds ClearMyiPhone on GitHub-hosted macOS runners and publishes .ipa + Simulator .zip releases.
+# Runs when:
+#   - a version tag such as v1.0.0 is pushed,
+#   - "Auto release" calls it (version bumps and rolling nightly builds),
+#   - triggered manually via workflow_dispatch.
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing tag to (re)build, e.g. v0.1.0'
+        required: true
+  workflow_call:
+    inputs:
+      tag:
+        description: 'Tag to build and publish'
+        required: true
+        type: string
+      version:
+        description: 'Version stamped into the app (defaults to the tag without "v")'
+        required: false
+        type: string
+      nightly:
+        description: 'Publish as the rolling nightly pre-release'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build & publish
+    runs-on: macos-26
+    timeout-minutes: 45
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+      NIGHTLY: ${{ inputs.nightly && 'true' || 'false' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          fetch-depth: 0
+
+      - name: Resolve version
+        id: version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          VERSION="${INPUT_VERSION:-${TAG#v}}"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "plist_version=${VERSION%%-*}" >> "$GITHUB_OUTPUT"
+          if [[ "$NIGHTLY" == "true" || "$VERSION" == *-* ]]; then
+            echo "prerelease=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "prerelease=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Run Swift 6 core unit tests
+        run: swift test --parallel
+
+      - name: Build iOS Simulator .app & iOS Device .ipa
+        env:
+          VERSION: ${{ steps.version.outputs.plist_version }}
+          BUILD_NUMBER: ${{ github.run_number }}
+        run: ./scripts/build_ios.sh
+
+      - name: Package versioned .ipa, Simulator .zip & SHA256SUMS.txt
+        run: ./scripts/package.sh "${{ steps.version.outputs.version }}"
+
+      - name: Extract release notes
+        run: |
+          VERSION="${{ steps.version.outputs.version }}"
+          awk -v v="$VERSION" '
+            $0 ~ "^## \\[" v "\\]" { found=1; next }
+            found && /^## \[/ { exit }
+            found { print }
+          ' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          if [ "$NIGHTLY" = "true" ]; then
+            {
+              echo "Automatic build of \`main\` at ${GITHUB_SHA::7}. Not a stable release; use it to sideload or preview the newest changes."
+              echo
+              echo "### Latest changes"
+              git log -15 --pretty='- %s (%h)'
+            } > "$RUNNER_TEMP/notes.md"
+          fi
+          if [ ! -s "$RUNNER_TEMP/notes.md" ]; then
+            echo "_No CHANGELOG entry for $VERSION._" > "$RUNNER_TEMP/notes.md"
+          fi
+          cat >> "$RUNNER_TEMP/notes.md" <<'NOTES'
+
+          ---
+          **Install on iPhone:** sideload the `.ipa` with **AltStore**, **SideStore**, **Sideloadly**, or **Xcode** (`Window → Devices and Simulators`) signed with your free Apple ID.
+          **Preview in Simulator:** unzip `*-Simulator.zip` and run `xcrun simctl install booted ClearMyiPhone-Sim.app`.
+          Checksums are in `SHA256SUMS.txt`.
+          NOTES
+
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ env.TAG }}
+          name: ${{ env.NIGHTLY == 'true' && 'ClearMyiPhone Nightly' || format('ClearMyiPhone {0}', steps.version.outputs.version) }}
+          body_path: ${{ runner.temp }}/notes.md
+          generate_release_notes: ${{ env.NIGHTLY != 'true' }}
+          make_latest: ${{ steps.version.outputs.prerelease == 'true' && 'false' || 'true' }}
+          prerelease: ${{ steps.version.outputs.prerelease }}
+          files: |
+            dist/*.ipa
+            dist/*.zip
+            dist/SHA256SUMS.txt

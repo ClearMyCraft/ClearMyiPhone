@@ -1,0 +1,25 @@
+import SwiftUI
+import UIKit
+
+@main
+struct ClearMyiPhoneApp: App {
+    @State private var viewModel = AppViewModel()
+
+    init() {
+        let tabAppearance = UITabBarAppearance()
+        tabAppearance.configureWithTransparentBackground()
+        tabAppearance.backgroundEffect = UIBlurEffect(style: .systemUltraThinMaterialDark)
+        tabAppearance.backgroundColor = UIColor(red: 9.0 / 255.0, green: 10.0 / 255.0, blue: 20.0 / 255.0, alpha: 0.84)
+        tabAppearance.shadowColor = UIColor.white.withAlphaComponent(0.10)
+
+        UITabBar.appearance().standardAppearance = tabAppearance
+        UITabBar.appearance().scrollEdgeAppearance = tabAppearance
+    }
+
+    var body: some Scene {
+        WindowGroup {
+            RootTabView(viewModel: viewModel)
+                .preferredColorScheme(.dark)
+        }
+    }
+}

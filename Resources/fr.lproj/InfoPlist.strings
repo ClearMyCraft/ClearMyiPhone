@@ -1,0 +1,4 @@
+"NSPhotoLibraryUsageDescription" = "ClearMyiPhone analyse vos photos, captures, rafales et vidéos 100 % localement sur cet iPhone pour détecter les doublons. Rien n’est jamais envoyé vers un serveur.";
+"NSPhotoLibraryAddUsageDescription" = "ClearMyiPhone enregistre les vidéos compressées en HEVC, les photos optimisées via ImageIO et les images fixes extraites directement dans votre photothèque locale.";
+"NSCalendarsFullAccessUsageDescription" = "ClearMyiPhone analyse vos calendriers 100 % localement sur cet iPhone pour détecter les abonnements spam et invitations d’hameçonnage. Vos données restent sur l’appareil.";
+"NSContactsUsageDescription" = "ClearMyiPhone analyse vos contacts 100 % localement pour fusionner les doublons après une sauvegarde .vcf locale. Vos contacts ne quittent jamais votre appareil.";

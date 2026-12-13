@@ -37,7 +37,7 @@ struct ShieldTabView: View {
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 15) {
                     TopHeaderBar(
-                        subtitle: AppTab.shield.localizedHeaderSubtitle(in: localizer.locale),
+                        subtitle: AppTab.shield.localizedHeaderSubtitle(in: localizer.resolvedLocale),
                         isDemoMode: viewModel.isDemoMode,
                         protectedCount: viewModel.protectedEntries.count,
                         onOpenVault: { viewModel.isVaultSheetPresented = true }
@@ -101,9 +101,9 @@ struct ShieldTabView: View {
                 }
 
                 HStack(spacing: 12) {
-                    heroMiniStat(value: "\(calThreats)", label: localizer.t(.shieldStatSpamAlerts))
-                    heroMiniStat(value: "\(contactMerges)", label: localizer.t(.shieldStatContactMerges))
-                    heroMiniStat(value: "\(strippedTags)", label: localizer.t(.shieldStatExifTags))
+                    heroMiniStat(value: String(calThreats), label: localizer.t(.shieldStatSpamAlerts))
+                    heroMiniStat(value: String(contactMerges), label: localizer.t(.shieldStatContactMerges))
+                    heroMiniStat(value: String(strippedTags), label: localizer.t(.shieldStatExifTags))
                 }
 
                 Text(localizer.t(.shieldHeroBody))
@@ -127,14 +127,15 @@ struct ShieldTabView: View {
     }
 
     private var sectionPills: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
+        let loc = localizer.resolvedLocale
+        return ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 ForEach(ShieldSection.allCases) { sec in
                     let active = activeSection == sec
                     Button {
                         activeSection = sec
                     } label: {
-                        Text(sec.localizedTitle(in: localizer.locale))
+                        Text(sec.localizedTitle(in: loc))
                             .font(.system(size: 12, weight: active ? .semibold : .medium))
                             .padding(.horizontal, 12)
                             .padding(.vertical, 7)
@@ -159,6 +160,7 @@ struct ShieldTabView: View {
     // MARK: - 1. Calendar Spam & Phishing Shield
 
     private var calendarSpamSection: some View {
+        let loc = localizer.resolvedLocale
         let report = viewModel.calendarSpamReport
         return GlassBentoCard(cornerRadius: 20, padding: 15) {
             VStack(alignment: .leading, spacing: 11) {
@@ -181,14 +183,14 @@ struct ShieldTabView: View {
                 }
 
                 if !viewModel.hasScannedCalendars {
-                    Text("Scan EventKit locally for rogue `.ics` subscriptions, fake virus scareware alerts, and phishing domains.")
+                    Text(localizer.t(.calendarScanPromptBody))
                         .font(.system(size: 12))
                         .foregroundStyle(AuroraPalette.textSecondary)
                 } else if report.flaggedEvents.isEmpty && report.suspiciousSubscribedCalendars.isEmpty {
                     HStack(spacing: 8) {
                         Image(systemName: "checkmark.circle.fill")
                             .foregroundStyle(AuroraPalette.keeperEmerald)
-                        Text("Zero rogue calendar subscriptions or phishing alerts detected.")
+                        Text(localizer.t(.calendarZeroThreatsBody))
                             .font(.system(size: 12, weight: .medium))
                             .foregroundStyle(.white.opacity(0.88))
                     }
@@ -196,12 +198,12 @@ struct ShieldTabView: View {
                     ForEach(report.flaggedEvents) { finding in
                         VStack(alignment: .leading, spacing: 4) {
                             HStack {
-                                Text(finding.event.title)
+                                Text(finding.event.localizedTitle(in: loc))
                                     .font(.system(size: 13, weight: .semibold))
                                     .foregroundStyle(.white)
                                     .lineLimit(1)
                                 Spacer()
-                                Text(finding.canRemoveDirectly ? localizer.t(.removeButton) : "WebCal")
+                                Text(finding.canRemoveDirectly ? localizer.t(.removeButton) : localizer.t(.webCalBadge))
                                     .font(.system(size: 10, weight: .bold))
                                     .padding(.horizontal, 7)
                                     .padding(.vertical, 2.5)
@@ -214,7 +216,13 @@ struct ShieldTabView: View {
                                     )
                                     .foregroundStyle(finding.canRemoveDirectly ? Color(red: 1.0, green: 0.52, blue: 0.58) : .orange)
                             }
-                            Text("\(finding.matchedIndicator) · \(finding.event.calendarTitle)")
+                            Text(
+                                localizer.f(
+                                    .pairSeparatedByDot,
+                                    finding.localizedMatchedIndicator(in: loc),
+                                    finding.event.localizedCalendarTitle(in: loc)
+                                )
+                            )
                                 .font(.system(size: 11))
                                 .foregroundStyle(AuroraPalette.textSecondary)
                                 .lineLimit(1)
@@ -230,7 +238,7 @@ struct ShieldTabView: View {
                             } label: {
                                 HStack(spacing: 5) {
                                     Image(systemName: "trash.fill")
-                                    Text("\(localizer.t(.purgeSpamEventsButton)) (\(report.removableEvents.count))")
+                                    Text(localizer.f(.buttonWithCount, localizer.t(.purgeSpamEventsButton), report.removableEvents.count))
                                 }
                                 .font(.system(size: 12, weight: .semibold))
                                 .padding(.horizontal, 13)
@@ -262,7 +270,12 @@ struct ShieldTabView: View {
                     }
 
                     if !report.suspiciousSubscribedCalendars.isEmpty {
-                        Text("Settings → Apps → Calendar → Calendar Accounts → Subscribed Calendars (“\(report.suspiciousSubscribedCalendars[0].title)”) → Delete Account.")
+                        Text(
+                            localizer.f(
+                                .subscribedCalendarDeleteGuide,
+                                report.suspiciousSubscribedCalendars[0].localizedTitle(in: loc)
+                            )
+                        )
                             .font(.system(size: 11))
                             .foregroundStyle(AuroraPalette.textMuted)
                     }
@@ -297,9 +310,9 @@ struct ShieldTabView: View {
 
                 if isSafariGuideExpanded {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("1. Settings → Notifications → scroll to Web Clips / Safari sites → toggle off unfamiliar domains.")
-                        Text("2. Settings → Apps → Safari → Clear History and Website Data (or Advanced → Website Data to prune heavy origins selectively).")
-                        Text("3. Settings → Apps → Safari → Pop-up Blocking & Fraudulent Website Warning → ensure both are enabled.")
+                        Text(localizer.t(.safariGuideStep1))
+                        Text(localizer.t(.safariGuideStep2))
+                        Text(localizer.t(.safariGuideStep3))
                     }
                     .font(.system(size: 11))
                     .foregroundStyle(.white.opacity(0.86))
@@ -312,6 +325,7 @@ struct ShieldTabView: View {
     // MARK: - 2. Smart Contacts Declutter & Safe Merger
 
     private var contactsMergerSection: some View {
+        let loc = localizer.resolvedLocale
         let report = viewModel.contactsReport
         return GlassBentoCard(cornerRadius: 20, padding: 15) {
             VStack(alignment: .leading, spacing: 11) {
@@ -346,10 +360,23 @@ struct ShieldTabView: View {
                     ForEach(report.duplicateClusters) { cluster in
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("\(cluster.mergedPreview.displayName) · \(cluster.contacts.count)")
+                                Text(
+                                    localizer.f(
+                                        .contactClusterHeaderLine,
+                                        cluster.mergedPreview.localizedDisplayName(in: loc),
+                                        cluster.contacts.count
+                                    )
+                                )
                                     .font(.system(size: 13, weight: .semibold))
                                     .foregroundStyle(.white)
-                                Text("\(cluster.matchReason) · \(cluster.mergedPreview.mergedPhones.count) tel / \(cluster.mergedPreview.mergedEmails.count) mail")
+                                Text(
+                                    localizer.f(
+                                        .contactClusterDetailLine,
+                                        cluster.localizedMatchReason(in: loc),
+                                        cluster.mergedPreview.mergedPhones.count,
+                                        cluster.mergedPreview.mergedEmails.count
+                                    )
+                                )
                                     .font(.system(size: 11))
                                     .foregroundStyle(AuroraPalette.textSecondary)
                                     .lineLimit(1)
@@ -370,7 +397,7 @@ struct ShieldTabView: View {
                             } label: {
                                 HStack(spacing: 5) {
                                     Image(systemName: "arrow.triangle.merge")
-                                    Text("\(localizer.t(.backupAndMergeButton)) (\(report.duplicateClusters.count))")
+                                    Text(localizer.f(.buttonWithCount, localizer.t(.backupAndMergeButton), report.duplicateClusters.count))
                                 }
                                 .font(.system(size: 12, weight: .semibold))
                                 .padding(.horizontal, 13)
@@ -385,7 +412,7 @@ struct ShieldTabView: View {
                             Button {
                                 viewModel.backupAndRemoveIncompleteContacts()
                             } label: {
-                                Text("\(localizer.t(.cleanEmptyShellsButton)) (\(report.incompleteContacts.count))")
+                                Text(localizer.f(.buttonWithCount, localizer.t(.cleanEmptyShellsButton), report.incompleteContacts.count))
                                     .font(.system(size: 12, weight: .semibold))
                                     .padding(.horizontal, 12)
                                     .padding(.vertical, 9)
@@ -404,7 +431,13 @@ struct ShieldTabView: View {
                             Text(localizer.t(.latestVcfSnapshotLabel))
                                 .font(.system(size: 12, weight: .semibold))
                                 .foregroundStyle(.white)
-                            Text("\(latestBackup.contactCount) · \(ByteFormatting.string(fromByteCount: latestBackup.byteSize))")
+                            Text(
+                                localizer.f(
+                                    .vcfBackupSummaryLine,
+                                    latestBackup.contactCount,
+                                    ByteFormatting.string(fromByteCount: latestBackup.byteSize, locale: loc)
+                                )
+                            )
                                 .font(.system(size: 11))
                                 .foregroundStyle(AuroraPalette.textSecondary)
                         }
@@ -437,6 +470,7 @@ struct ShieldTabView: View {
     // MARK: - 3. Privacy EXIF / GPS Scrubber & Clipboard Tracking-URL Sanitizer
 
     private var exifAndClipboardSection: some View {
+        let loc = localizer.resolvedLocale
         let scrubPhotoTitle = localizer.t(.scrubPhotoExifButton)
         return GlassBentoCard(cornerRadius: 20, padding: 15) {
             VStack(alignment: .leading, spacing: 12) {
@@ -446,7 +480,7 @@ struct ShieldTabView: View {
 
                 if let summary = viewModel.lastMetadataSummary {
                     VStack(alignment: .leading, spacing: 4) {
-                        ForEach(summary.detectedPrivacyTags, id: \.self) { tag in
+                        ForEach(summary.localizedDetectedPrivacyTags(in: loc), id: \.self) { tag in
                             HStack(spacing: 6) {
                                 Image(systemName: "shield.checkered")
                                     .font(.system(size: 11))
@@ -514,7 +548,7 @@ struct ShieldTabView: View {
 
                     if let clip = viewModel.lastClipboardSanitizeResult, clip.didModify {
                         VStack(alignment: .leading, spacing: 3) {
-                            Text("− \(clip.removedParameters.joined(separator: ", "))")
+                            Text(localizer.f(.removedTrackingParamsLine, clip.removedParameters.joined(separator: ", ")))
                                 .font(.system(size: 11, weight: .semibold))
                                 .foregroundStyle(AuroraPalette.keeperEmerald)
                             Text(clip.cleanedText)

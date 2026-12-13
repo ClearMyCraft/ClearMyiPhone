@@ -53,6 +53,7 @@ struct MediaThumbnailView: View {
 /// Vector & gradient photographic scenes so Demo Mode burst clusters, screenshots, blurry shots, and 4K videos look rich and realistic.
 struct ProceduralSceneCanvas: View {
     let scene: SyntheticSceneStyle
+    @ObservedObject private var localizer = AppLocalizer.shared
 
     var body: some View {
         GeometryReader { geo in
@@ -267,7 +268,7 @@ struct ProceduralSceneCanvas: View {
                     )
                     VStack {
                         HStack {
-                            Text("REC")
+                            Text(localizer.t(.recBadge))
                                 .font(.system(size: 8, weight: .heavy))
                                 .padding(.horizontal, 5)
                                 .padding(.vertical, 2)
@@ -326,7 +327,7 @@ struct ProceduralSceneCanvas: View {
                     VStack {
                         HStack {
                             Spacer()
-                            Text("4K")
+                            Text(localizer.t(.uhd4KBadge))
                                 .font(.system(size: 8, weight: .heavy))
                                 .padding(.horizontal, 5)
                                 .padding(.vertical, 2)

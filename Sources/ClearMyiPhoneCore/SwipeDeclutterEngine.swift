@@ -16,11 +16,19 @@ public enum SwipeDeckFilter: Hashable, Sendable, Identifiable {
     }
 
     public var title: String {
+        localizedTitle(in: .en)
+    }
+
+    public func localizedTitle(in locale: AppLocale) -> String {
         switch self {
-        case .recent: return "Recent"
-        case .month(_, let label): return label
-        case .similarBursts: return "Similar & Bursts"
-        case .screenshots: return "Screenshots"
+        case .recent:
+            return AppLocalizer.string(.swipeFilterRecent, locale: locale)
+        case .month(let monthID, let fallbackLabel):
+            return SwipeDeclutterEngine.localizedMonthLabel(monthID: monthID, fallback: fallbackLabel, locale: locale)
+        case .similarBursts:
+            return AppLocalizer.string(.catSimilarTitle, locale: locale)
+        case .screenshots:
+            return AppLocalizer.string(.swipeFilterScreenshots, locale: locale)
         }
     }
 
@@ -87,15 +95,37 @@ public struct SwipeDeclutterEngine: Sendable {
         rebuildDeck()
     }
 
+    public static func localizedMonthLabel(
+        monthID: String,
+        fallback: String,
+        locale: AppLocale,
+        calendar: Calendar = Calendar(identifier: .gregorian)
+    ) -> String {
+        let parts = monthID.split(separator: "-")
+        guard parts.count == 2,
+              let year = Int(parts[0]),
+              let month = Int(parts[1]),
+              let date = calendar.date(from: DateComponents(year: year, month: month, day: 15))
+        else {
+            return fallback
+        }
+        let formatter = DateFormatter()
+        formatter.calendar = calendar
+        formatter.locale = locale.foundationLocale
+        formatter.setLocalizedDateFormatFromTemplate("MMMyyyy")
+        return formatter.string(from: date)
+    }
+
     public static func monthBuckets(
         from candidates: [MediaCandidate],
         protectedIDs: Set<String> = [],
-        calendar: Calendar = Calendar(identifier: .gregorian)
+        calendar: Calendar = Calendar(identifier: .gregorian),
+        locale: AppLocale = .en
     ) -> [SwipeMonthBucket] {
         let formatter = DateFormatter()
         formatter.calendar = calendar
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "MMM yyyy"
+        formatter.locale = locale.foundationLocale
+        formatter.setLocalizedDateFormatFromTemplate("MMMyyyy")
 
         struct Acc {
             var label: String

@@ -9,13 +9,14 @@ struct FilesTabView: View {
     @State private var showDeleteConfirmation = false
 
     var body: some View {
-        ZStack {
+        let loc = localizer.resolvedLocale
+        return ZStack {
             AuroraBackgroundView(tab: .files)
 
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 15) {
                     TopHeaderBar(
-                        subtitle: AppTab.files.localizedHeaderSubtitle(in: localizer.locale),
+                        subtitle: AppTab.files.localizedHeaderSubtitle(in: loc),
                         isDemoMode: viewModel.isDemoMode,
                         protectedCount: viewModel.protectedEntries.count,
                         onOpenHistory: { viewModel.isHistorySheetPresented = true },
@@ -56,18 +57,28 @@ struct FilesTabView: View {
         }
         .alert(localizer.t(.removeSelectedFilesAlertTitle), isPresented: $showDeleteConfirmation) {
             Button(localizer.t(.cancelButton), role: .cancel) {}
-            Button("\(localizer.t(.removeFilesButton)) (\(viewModel.selectedFileIDs.count))", role: .destructive) {
+            Button(
+                localizer.f(.buttonWithCount, localizer.t(.removeFilesButton), viewModel.selectedFileIDs.count),
+                role: .destructive
+            ) {
                 viewModel.removeSelectedFiles()
             }
         } message: {
-            Text(viewModel.isDemoMode
-                 ? "Demo Mode — \(ByteFormatting.string(fromByteCount: viewModel.selectedFilesBytes))"
-                 : "\(viewModel.selectedFileIDs.count) · \(ByteFormatting.string(fromByteCount: viewModel.selectedFilesBytes))")
+            let formattedBytes = ByteFormatting.string(fromByteCount: viewModel.selectedFilesBytes, locale: loc)
+            Text(
+                viewModel.isDemoMode
+                    ? localizer.f(.removeSelectedFilesDemoMessage, viewModel.selectedFileIDs.count, formattedBytes)
+                    : localizer.f(.removeSelectedFilesLiveMessage, viewModel.selectedFileIDs.count, formattedBytes)
+            )
         }
     }
 
     private var filesHeroCard: some View {
-        GlassBentoCard(cornerRadius: 22, padding: 17, tint: AppTab.files.primaryAurora) {
+        let loc = localizer.resolvedLocale
+        let dupCount = viewModel.fileItems.filter { $0.reasons.contains(.exactDuplicate) }.count
+        let imgCount = viewModel.oversizedImageFileItems.count
+
+        return GlassBentoCard(cornerRadius: 22, padding: 17, tint: AppTab.files.primaryAurora) {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 5) {
@@ -81,13 +92,15 @@ struct FilesTabView: View {
                                 .foregroundStyle(AuroraPalette.textSecondary)
                         }
 
-                        Text(ByteFormatting.string(fromByteCount: viewModel.totalFilesClutterBytes))
+                        Text(ByteFormatting.string(fromByteCount: viewModel.totalFilesClutterBytes, locale: loc))
                             .font(.system(size: 32, weight: .bold))
                             .foregroundStyle(AppTab.files.heroMetricGradient)
 
-                        Text(viewModel.scannedFolderLabels.isEmpty
-                             ? localizer.t(.pickDownloadsHint)
-                             : viewModel.scannedFolderLabels.joined(separator: " · "))
+                        Text(
+                            viewModel.scannedFolderLabels.isEmpty
+                                ? localizer.t(.pickDownloadsHint)
+                                : viewModel.scannedFolderLabels.joined(separator: " · ")
+                        )
                             .font(.system(size: 12, weight: .medium))
                             .foregroundStyle(.white.opacity(0.84))
                             .lineLimit(1)
@@ -115,11 +128,11 @@ struct FilesTabView: View {
                 HStack(spacing: 10) {
                     statChip(
                         icon: "doc.on.doc.fill",
-                        text: "\(viewModel.fileItems.filter { $0.reasons.contains(.exactDuplicate) }.count) \(localizer.t(.filterDuplicates))"
+                        text: localizer.f(.countWithLabel, dupCount, localizer.t(.filterDuplicates))
                     )
                     statChip(
                         icon: "photo.badge.arrow.down.fill",
-                        text: "\(viewModel.oversizedImageFileItems.count) \(localizer.t(.filterOversizedImages))"
+                        text: localizer.f(.countWithLabel, imgCount, localizer.t(.filterOversizedImages))
                     )
                 }
             }
@@ -142,14 +155,15 @@ struct FilesTabView: View {
     }
 
     private var filterPillsStrip: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
+        let loc = localizer.resolvedLocale
+        return ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 ForEach(AppViewModel.FileFilterOption.allCases) { option in
                     let active = viewModel.fileFilter == option
                     Button {
                         viewModel.fileFilter = option
                     } label: {
-                        Text(option.localizedTitle(in: localizer.locale))
+                        Text(option.localizedTitle(in: loc))
                             .font(.system(size: 12, weight: active ? .semibold : .medium))
                             .padding(.horizontal, 12)
                             .padding(.vertical, 7)
@@ -190,6 +204,7 @@ struct FilesTabView: View {
     }
 
     private func fileItemCard(_ item: FileClutterItem) -> some View {
+        let loc = localizer.resolvedLocale
         let isSelected = viewModel.selectedFileIDs.contains(item.id)
         let sortedReasons = FileClutterReason.allCases.filter { item.reasons.contains($0) }
 
@@ -216,7 +231,7 @@ struct FilesTabView: View {
                             .foregroundStyle(.white)
                             .lineLimit(1)
                         Spacer()
-                        Text(item.formattedSize)
+                        Text(item.localizedFormattedSize(in: loc))
                             .font(.system(size: 14, weight: .bold))
                             .foregroundStyle(.white)
                     }
@@ -231,7 +246,7 @@ struct FilesTabView: View {
                             Image(systemName: "equal.circle.fill")
                                 .font(.system(size: 10))
                                 .foregroundStyle(AppTab.files.secondaryAurora)
-                            Text("SHA-256 = \(orig)")
+                            Text(localizer.f(.sha256DuplicateOfLine, orig))
                                 .font(.system(size: 11, weight: .medium))
                                 .foregroundStyle(AppTab.files.secondaryAurora)
                                 .lineLimit(1)
@@ -240,7 +255,7 @@ struct FilesTabView: View {
 
                     HStack(spacing: 6) {
                         ForEach(sortedReasons.prefix(2), id: \.rawValue) { reason in
-                            Text(reason.localizedBadgeTitle(in: localizer.locale))
+                            Text(reason.localizedBadgeTitle(in: loc))
                                 .font(.system(size: 10, weight: .semibold))
                                 .lineLimit(1)
                                 .padding(.horizontal, 7)
@@ -295,7 +310,7 @@ struct FilesTabView: View {
                         Image(systemName: "checkmark.shield.fill")
                             .font(.system(size: 9.5, weight: .semibold))
                             .foregroundStyle(AuroraPalette.keeperEmerald)
-                        Text("\(localizer.t(.whySafePrefix)) \(item.primaryReason.localizedSafetyReason(in: localizer.locale))")
+                        Text(localizer.f(.whySafeLine, item.primaryReason.localizedSafetyReason(in: loc)))
                             .font(.system(size: 10.5))
                             .foregroundStyle(AuroraPalette.textMuted)
                             .lineLimit(1)
@@ -306,12 +321,14 @@ struct FilesTabView: View {
     }
 
     private var filesCleanupDock: some View {
-        HStack {
+        let loc = localizer.resolvedLocale
+        let reclaimStr = ByteFormatting.string(fromByteCount: viewModel.selectedFilesBytes, locale: loc)
+        return HStack {
             VStack(alignment: .leading, spacing: 2) {
-                Text("\(viewModel.selectedFileIDs.count) \(localizer.t(.selectedSuffix))")
+                Text(localizer.f(.selectedCountSummary, viewModel.selectedFileIDs.count))
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(AuroraPalette.textSecondary)
-                Text("\(localizer.t(.reclaimPrefix)) \(ByteFormatting.string(fromByteCount: viewModel.selectedFilesBytes))")
+                Text(localizer.f(.reclaimAmountLine, reclaimStr))
                     .font(.system(size: 16, weight: .bold))
                     .foregroundStyle(.white)
             }

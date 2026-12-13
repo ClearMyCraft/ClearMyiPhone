@@ -1,0 +1,4 @@
+"NSPhotoLibraryUsageDescription" = "ClearMyiPhone 100% 在本机扫描您的照片、截屏、连拍与视频以识别重复与冗余内容，绝不上传至任何云端服务器。";
+"NSPhotoLibraryAddUsageDescription" = "ClearMyiPhone 将硬件 HEVC 压缩后的视频、ImageIO 瘦身后的照片与提取的实况静态照片直接保存至本地照片图库。";
+"NSCalendarsFullAccessUsageDescription" = "ClearMyiPhone 100% 在本机扫描您的日历以排查恶意垃圾订阅与钓鱼日程，日历数据绝不离开您的设备。";
+"NSContactsUsageDescription" = "ClearMyiPhone 100% 在本机扫描通讯录，并在保存本地 .vcf 恢复快照后合并重复名片，联系人数据绝不离开设备。";

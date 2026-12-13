@@ -1,0 +1,9 @@
+"shortcut.check_storage.title" = "Check iPhone Storage Health";
+"shortcut.check_storage.description" = "Reads available iPhone capacity, APFS purgeable system cache, and System Data health 100% locally on-device.";
+"shortcut.check_storage.short_title" = "Storage Health";
+"shortcut.open_swipe.title" = "Open Swipe Declutter";
+"shortcut.open_swipe.description" = "Opens ClearMyiPhone directly into the fast left/right Swipe Declutter photo deck.";
+"shortcut.open_swipe.short_title" = "Swipe Declutter";
+"shortcut.find_videos.title" = "Find Large Videos to Compress";
+"shortcut.find_videos.description" = "Opens ClearMyiPhone directly into the hardware HEVC Video Compressor & Live Photo optimizer.";
+"shortcut.find_videos.short_title" = "Compress Videos";

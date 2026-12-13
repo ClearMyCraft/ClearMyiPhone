@@ -143,17 +143,21 @@ public enum ImageSqueezerError: Error, LocalizedError, Sendable, Equatable {
     case encodeFailed
     case alreadyOptimal(beforeBytes: Int64, candidateAfterBytes: Int64)
 
-    public var errorDescription: String? {
+    public func localizedDescription(in locale: AppLocale) -> String {
         switch self {
         case .unreadableImageSource:
-            return "Could not decode image data for ImageIO compression."
+            return AppLocalizer.string(.errorImageUnreadable, locale: locale)
         case .destinationCreationFailed:
-            return "Could not initialize ImageIO HEIC/JPEG encoder."
+            return AppLocalizer.string(.errorImageDestinationFailed, locale: locale)
         case .encodeFailed:
-            return "Failed to encode compressed HEIC/JPEG image."
+            return AppLocalizer.string(.errorImageEncodeFailed, locale: locale)
         case .alreadyOptimal:
-            return "Image is already tightly compressed — original kept untouched."
+            return AppLocalizer.string(.errorImageAlreadyOptimal, locale: locale)
         }
+    }
+
+    public var errorDescription: String? {
+        localizedDescription(in: AppLocalizer.currentSavedOrSystemLocale())
     }
 }
 

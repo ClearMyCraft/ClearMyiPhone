@@ -1,6 +1,6 @@
 import Foundation
 
-public enum SystemDataAccessScope: String, Codable, Sendable, Equatable {
+public enum SystemDataAccessScope: String, Codable, Sendable, Equatable, CaseIterable {
     case cleanableInApp = "Cleanable in App"
     case requiresIOSSettings = "Requires iOS Settings"
 
@@ -40,20 +40,13 @@ public struct SystemDataComponent: Identifiable, Hashable, Sendable {
     }
 }
 
-public enum SystemDataBugSeverity: String, Codable, Sendable, Equatable {
+public enum SystemDataBugSeverity: String, Codable, Sendable, Equatable, CaseIterable {
     case healthy
     case elevatedPurgeableStaging
     case runawaySystemDataCacheBug
 
     public var badgeTitle: String {
-        switch self {
-        case .healthy:
-            return "Normal Footprint"
-        case .elevatedPurgeableStaging:
-            return "Heavy Staging Cache"
-        case .runawaySystemDataCacheBug:
-            return "System Data Bloat Detected"
-        }
+        localizedBadgeTitle(in: .en)
     }
 
     public func localizedBadgeTitle(in locale: AppLocale) -> String {
@@ -102,72 +95,70 @@ public enum SystemDataExplainer {
     /// Threshold (12 GB) above which APFS purgeable system cache indicates heavy pending staging / unpurged queues.
     public static let heavyPurgeableThresholdBytes: Int64 = 12_000_000_000
 
-    public static func components() -> [SystemDataComponent] {
+    public static func components(in locale: AppLocale = .en) -> [SystemDataComponent] {
         [
             SystemDataComponent(
                 id: "safari-web-data",
-                title: "Safari Website Data & Offline Caches",
+                title: AppLocalizer.string(.sysCompSafariTitle, locale: locale),
                 symbolName: "safari.fill",
-                typicalFootprintLabel: "1–8 GB",
-                plainExplanation: "IndexedDB databases, service-worker caches, and media buffers stored by websites you visit.",
+                typicalFootprintLabel: AppLocalizer.format(.sysFootprintRangeGB, locale: locale, 1, 8),
+                plainExplanation: AppLocalizer.string(.sysCompSafariExplanation, locale: locale),
                 scope: .requiresIOSSettings,
-                actionHint: "Settings → Apps → Safari → Clear History and Website Data"
+                actionHint: AppLocalizer.string(.sysCompSafariAction, locale: locale)
             ),
             SystemDataComponent(
                 id: "messages-mail-attachments",
-                title: "Messages & Mail Indexed Attachments",
+                title: AppLocalizer.string(.sysCompMessagesTitle, locale: locale),
                 symbolName: "message.fill",
-                typicalFootprintLabel: "2–18 GB",
-                plainExplanation: "Cached videos, photos, and Spotlight indexes inside long message threads and mail accounts.",
+                typicalFootprintLabel: AppLocalizer.format(.sysFootprintRangeGB, locale: locale, 2, 18),
+                plainExplanation: AppLocalizer.string(.sysCompMessagesExplanation, locale: locale),
                 scope: .requiresIOSSettings,
-                actionHint: "Settings → General → iPhone Storage → Messages → Review Large Attachments"
+                actionHint: AppLocalizer.string(.sysCompMessagesAction, locale: locale)
             ),
             SystemDataComponent(
                 id: "pending-ota-updates",
-                title: "Downloaded Pending iOS Software Updates",
+                title: AppLocalizer.string(.sysCompOtaTitle, locale: locale),
                 symbolName: "arrow.down.circle.fill",
-                typicalFootprintLabel: "3–11 GB",
-                plainExplanation: "Staged over-the-air iOS update installers downloaded overnight waiting to be installed or deleted.",
+                typicalFootprintLabel: AppLocalizer.format(.sysFootprintRangeGB, locale: locale, 3, 11),
+                plainExplanation: AppLocalizer.string(.sysCompOtaExplanation, locale: locale),
                 scope: .requiresIOSSettings,
-                actionHint: "Settings → General → iPhone Storage → iOS Update → Delete Update (or Install)"
+                actionHint: AppLocalizer.string(.sysCompOtaAction, locale: locale)
             ),
             SystemDataComponent(
                 id: "local-files-sync-staging",
-                title: "On My iPhone & Cloud Sync Staging",
+                title: AppLocalizer.string(.sysCompFilesTitle, locale: locale),
                 symbolName: "folder.fill.badge.gearshape",
-                typicalFootprintLabel: "1–15 GB",
-                plainExplanation: "Forgotten Downloads archives, duplicate exports, and local cloud-drive staging files.",
+                typicalFootprintLabel: AppLocalizer.format(.sysFootprintRangeGB, locale: locale, 1, 15),
+                plainExplanation: AppLocalizer.string(.sysCompFilesExplanation, locale: locale),
                 scope: .cleanableInApp,
-                actionHint: "Clean directly in ClearMyiPhone → Files tab (with 1-tap Quarantine Restore)"
+                actionHint: AppLocalizer.string(.sysCompFilesAction, locale: locale)
             ),
             SystemDataComponent(
                 id: "voice-ml-assets",
-                title: "Voices, Translation & On-Device ML Assets",
+                title: AppLocalizer.string(.sysCompVoicesTitle, locale: locale),
                 symbolName: "waveform",
-                typicalFootprintLabel: "2–9 GB",
-                plainExplanation: "Downloaded neural voices, offline translation packs, and keyboard dictation models.",
+                typicalFootprintLabel: AppLocalizer.format(.sysFootprintRangeGB, locale: locale, 2, 9),
+                plainExplanation: AppLocalizer.string(.sysCompVoicesExplanation, locale: locale),
                 scope: .requiresIOSSettings,
-                actionHint: "Settings → General → iPhone Storage → iOS / System Voices"
+                actionHint: AppLocalizer.string(.sysCompVoicesAction, locale: locale)
             ),
             SystemDataComponent(
                 id: "apfs-purgeable-caches",
-                title: "APFS Purgeable System Caches & Logs",
+                title: AppLocalizer.string(.sysCompApfsTitle, locale: locale),
                 symbolName: "arrow.triangle.2.circlepath",
-                typicalFootprintLabel: "4–20 GB",
-                plainExplanation: "Streaming buffers, cloud photo derivatives, and diagnostic logs marked purgeable by APFS cache_delete.",
+                typicalFootprintLabel: AppLocalizer.format(.sysFootprintRangeGB, locale: locale, 4, 20),
+                plainExplanation: AppLocalizer.string(.sysCompApfsExplanation, locale: locale),
                 scope: .requiresIOSSettings,
-                actionHint: "Flushed automatically by iOS under storage pressure or after a full iPhone reboot"
+                actionHint: AppLocalizer.string(.sysCompApfsAction, locale: locale)
             )
         ]
     }
 
     /// Diagnoses whether device storage exhibits known iOS System Data runaway bloat or heavy unpurged staging queues.
-    /// - Parameters:
-    ///   - snapshot: Current APFS volume capacity & purgeable snapshot.
-    ///   - explicitSystemDataOverheadBytes: Optional known non-media/non-app System Data footprint (or estimated when nil).
     public static func diagnose(
         snapshot: StorageSnapshot,
-        explicitSystemDataOverheadBytes: Int64? = nil
+        explicitSystemDataOverheadBytes: Int64? = nil,
+        locale: AppLocale = .en
     ) -> SystemDataDiagnosis {
         // Base iOS system partition is typically ~11-13 GB; excess non-media overhead reflects System Data + caches.
         let baseOSBytes: Int64 = 12_000_000_000
@@ -180,11 +171,13 @@ public enum SystemDataExplainer {
         }
 
         let steps = [
-            "1. Remove Staged OTA & Empty Trash Queues: Open Settings → General → iPhone Storage to install or delete any downloaded iOS Update package, then empty Photos → Recently Deleted and Files → Recently Deleted.",
-            "2. Purge Safari Website Caches: Open Settings → Apps → Safari → Clear History and Website Data (or Advanced → Website Data) to release gigabytes of site caches.",
-            "3. Trigger APFS cache_delete Sweep: Restart your iPhone completely (power off, wait 30 seconds, power back on) so iOS flushes orphaned System Data & streaming staging logs."
+            AppLocalizer.string(.sysStep1RemoveOtaAndTrash, locale: locale),
+            AppLocalizer.string(.sysStep2PurgeSafariCaches, locale: locale),
+            AppLocalizer.string(.sysStep3RestartForCacheDelete, locale: locale)
         ]
 
+        let overheadText = ByteFormatting.string(fromByteCount: overhead, locale: locale)
+        let purgeableText = ByteFormatting.string(fromByteCount: snapshot.purgeableSystemBytes, locale: locale)
         let overheadRatio = Double(overhead) / Double(max(1, snapshot.totalBytes))
 
         if overhead >= runawayOverheadThresholdBytes || (overhead >= (runawayOverheadThresholdBytes - baseOSBytes) && overheadRatio >= 0.28) {
@@ -192,8 +185,8 @@ public enum SystemDataExplainer {
                 severity: .runawaySystemDataCacheBug,
                 estimatedNonMediaOverheadBytes: overhead,
                 purgeableCacheBytes: snapshot.purgeableSystemBytes,
-                headline: "Anomalous iOS System Data Bloat (\(ByteFormatting.string(fromByteCount: overhead)))",
-                plainSummary: "Your non-media system cache footprint matches the recurring iOS 17–26 runaway System Data bug (35–60 GB+ of unflushed APFS staging caches, pending OTA packages, or unemptied Recently Deleted queues).",
+                headline: AppLocalizer.format(.sysDiagRunawayHeadline, locale: locale, overheadText),
+                plainSummary: AppLocalizer.string(.sysDiagRunawaySummary, locale: locale),
                 remediationSteps: steps
             )
         }
@@ -203,8 +196,8 @@ public enum SystemDataExplainer {
                 severity: .elevatedPurgeableStaging,
                 estimatedNonMediaOverheadBytes: overhead,
                 purgeableCacheBytes: snapshot.purgeableSystemBytes,
-                headline: "\(ByteFormatting.string(fromByteCount: snapshot.purgeableSystemBytes)) in Unflushed APFS Purgeable Caches",
-                plainSummary: "iOS is holding a large queue of purgeable caches, pending OTA update files, or Recently Deleted media that has not been evicted yet.",
+                headline: AppLocalizer.format(.sysDiagStagingHeadline, locale: locale, purgeableText),
+                plainSummary: AppLocalizer.string(.sysDiagStagingSummary, locale: locale),
                 remediationSteps: steps
             )
         }
@@ -213,8 +206,8 @@ public enum SystemDataExplainer {
             severity: .healthy,
             estimatedNonMediaOverheadBytes: overhead,
             purgeableCacheBytes: snapshot.purgeableSystemBytes,
-            headline: "System Data & APFS Caches Look Healthy",
-            plainSummary: "Purgeable cache (\(ByteFormatting.string(fromByteCount: snapshot.purgeableSystemBytes))) is within normal iOS operating bounds. No runaway System Data bloat detected.",
+            headline: AppLocalizer.string(.sysDiagHealthyHeadline, locale: locale),
+            plainSummary: AppLocalizer.format(.sysDiagHealthySummary, locale: locale, purgeableText),
             remediationSteps: steps
         )
     }

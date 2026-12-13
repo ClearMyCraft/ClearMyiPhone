@@ -20,7 +20,7 @@ struct HealthTabView: View {
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 15) {
                     TopHeaderBar(
-                        subtitle: AppTab.health.localizedHeaderSubtitle(in: localizer.locale),
+                        subtitle: AppTab.health.localizedHeaderSubtitle(in: localizer.resolvedLocale),
                         isDemoMode: viewModel.isDemoMode,
                         protectedCount: viewModel.protectedEntries.count,
                         onOpenHistory: { viewModel.isHistorySheetPresented = true },
@@ -45,6 +45,7 @@ struct HealthTabView: View {
     // MARK: - 1. Storage Breakdown Gauge
 
     private var storageGaugeCard: some View {
+        let loc = localizer.resolvedLocale
         let snap = viewModel.storageSnapshot
         return GlassBentoCard(cornerRadius: 22, padding: 18, tint: AppTab.health.primaryAurora) {
             VStack(alignment: .leading, spacing: 14) {
@@ -61,7 +62,7 @@ struct HealthTabView: View {
                         }
 
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
-                            Text(ByteFormatting.string(fromByteCount: snap.availableImportantBytes))
+                            Text(ByteFormatting.string(fromByteCount: snap.availableImportantBytes, locale: loc))
                                 .font(.system(size: 34, weight: .bold))
                                 .foregroundStyle(AppTab.health.heroMetricGradient)
                             Text(localizer.t(.availableLabel))
@@ -72,7 +73,7 @@ struct HealthTabView: View {
 
                     Spacer()
 
-                    Text("\(snap.usedPercentageInt)% \(localizer.t(.fullSuffix))")
+                    Text(localizer.f(.usedPercentFullBadge, snap.usedPercentageInt))
                         .font(.system(size: 12, weight: .bold))
                         .padding(.horizontal, 10)
                         .padding(.vertical, 5)
@@ -115,17 +116,17 @@ struct HealthTabView: View {
                     legendMetric(
                         dot: AppTab.health.primaryAurora,
                         label: localizer.t(.usedLabel),
-                        value: ByteFormatting.string(fromByteCount: snap.usedBytes)
+                        value: ByteFormatting.string(fromByteCount: snap.usedBytes, locale: loc)
                     )
                     legendMetric(
                         dot: Color(red: 0.96, green: 0.68, blue: 0.22),
                         label: localizer.t(.iosPurgeableLabel),
-                        value: ByteFormatting.string(fromByteCount: snap.purgeableSystemBytes)
+                        value: ByteFormatting.string(fromByteCount: snap.purgeableSystemBytes, locale: loc)
                     )
                     legendMetric(
                         dot: Color.white.opacity(0.32),
                         label: localizer.t(.reclaimableLabel),
-                        value: ByteFormatting.string(fromByteCount: viewModel.combinedReclaimableBytes)
+                        value: ByteFormatting.string(fromByteCount: viewModel.combinedReclaimableBytes, locale: loc)
                     )
                 }
             }
@@ -161,7 +162,7 @@ struct HealthTabView: View {
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(.white)
                     Spacer()
-                    Text(localizer.locale.nativeDisplayName)
+                    Text(localizer.resolvedLocale.nativeDisplayName)
                         .font(.system(size: 11, weight: .bold))
                         .padding(.horizontal, 9)
                         .padding(.vertical, 3.5)
@@ -176,12 +177,13 @@ struct HealthTabView: View {
                 // System Default pill
                 Button {
                     UISelectionFeedbackGenerator().selectionChanged()
-                    localizer.setOverride(nil)
+                    localizer.selectedOverride = nil
+                    viewModel.refreshForLocale(localizer.resolvedLocale)
                 } label: {
                     HStack(spacing: 7) {
                         Image(systemName: isSystem ? "checkmark.circle.fill" : "iphone")
                             .font(.system(size: 13, weight: .semibold))
-                        Text("\(localizer.t(.languageSystemDefault)) (\(systemLocale.nativeDisplayName))")
+                        Text(localizer.f(.systemDefaultWithLanguage, systemLocale.nativeDisplayName))
                             .font(.system(size: 12.5, weight: isSystem ? .bold : .medium))
                         Spacer()
                     }
@@ -206,10 +208,11 @@ struct HealthTabView: View {
                 // 6-language grid: English, Español, Deutsch, Français, 日本語, 简体中文
                 LazyVGrid(columns: languageColumns, spacing: 8) {
                     ForEach(AppLocale.allCases) { option in
-                        let selected = localizer.overrideLocale == option
+                        let selected = localizer.selectedOverride == option
                         Button {
                             UISelectionFeedbackGenerator().selectionChanged()
-                            localizer.setOverride(option)
+                            localizer.selectedOverride = option
+                            viewModel.refreshForLocale(localizer.resolvedLocale)
                         } label: {
                             Text(option.nativeDisplayName)
                                 .font(.system(size: 12.5, weight: selected ? .bold : .medium))
@@ -243,6 +246,7 @@ struct HealthTabView: View {
 
     @ViewBuilder
     private var whatGrewSinceLastScanCard: some View {
+        let loc = localizer.resolvedLocale
         if let comp = viewModel.trendComparison {
             GlassBentoCard(cornerRadius: 20, padding: 15) {
                 VStack(alignment: .leading, spacing: 11) {
@@ -252,9 +256,8 @@ struct HealthTabView: View {
                             .foregroundStyle(.white)
                         Spacer()
                         let freeDelta = comp.freeSpaceDeltaBytes
-                        Text(freeDelta >= 0
-                             ? "+\(ByteFormatting.string(fromByteCount: freeDelta))"
-                             : "-\(ByteFormatting.string(fromByteCount: abs(freeDelta)))")
+                        let absFree = ByteFormatting.string(fromByteCount: abs(freeDelta), locale: loc)
+                        Text(freeDelta >= 0 ? localizer.f(.positiveValue, absFree) : localizer.f(.negativeValue, absFree))
                             .font(.system(size: 11, weight: .bold))
                             .padding(.horizontal, 8)
                             .padding(.vertical, 3.5)
@@ -268,11 +271,11 @@ struct HealthTabView: View {
 
                     ForEach(comp.categoryDeltas.prefix(3)) { delta in
                         HStack {
-                            Text(delta.categoryName)
+                            Text(delta.localizedCategoryName(in: loc))
                                 .font(.system(size: 12, weight: .medium))
                                 .foregroundStyle(.white.opacity(0.9))
                             Spacer()
-                            Text(delta.formattedSignedDelta)
+                            Text(delta.localizedFormattedSignedDelta(in: loc))
                                 .font(.system(size: 12, weight: .bold))
                                 .foregroundStyle(delta.didGrow ? Color(red: 0.98, green: 0.62, blue: 0.26) : AuroraPalette.keeperEmerald)
                         }
@@ -285,7 +288,7 @@ struct HealthTabView: View {
                     if points.count >= 2 {
                         let maxFree = max(1, points.map(\.freeBytes).max() ?? 1)
                         VStack(alignment: .leading, spacing: 5) {
-                            Text("\(localizer.t(.freeSpaceTrendLabel)) (\(points.count))")
+                            Text(localizer.f(.buttonWithCount, localizer.t(.freeSpaceTrendLabel), points.count))
                                 .font(.system(size: 11, weight: .medium))
                                 .foregroundStyle(AuroraPalette.textMuted)
 
@@ -296,7 +299,7 @@ struct HealthTabView: View {
                                         RoundedRectangle(cornerRadius: 4, style: .continuous)
                                             .fill(AppTab.health.accentGradient)
                                             .frame(height: CGFloat(34.0 * ratio))
-                                        Text(ByteFormatting.string(fromByteCount: pt.freeBytes))
+                                        Text(ByteFormatting.string(fromByteCount: pt.freeBytes, locale: loc))
                                             .font(.system(size: 9, weight: .medium))
                                             .foregroundStyle(AuroraPalette.textMuted)
                                             .lineLimit(1)
@@ -315,8 +318,9 @@ struct HealthTabView: View {
     // MARK: - 4. Unmasking iOS "System Data" & Known-Bug Detector
 
     private var systemDataExplainerCard: some View {
+        let loc = localizer.resolvedLocale
         let diag = viewModel.systemDataDiagnosis
-        let components = SystemDataExplainer.components()
+        let components = viewModel.systemDataComponents
         let visibleComponents = showAllSystemDataComponents ? components : Array(components.prefix(3))
 
         return GlassBentoCard(
@@ -330,7 +334,7 @@ struct HealthTabView: View {
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(.white)
                     Spacer()
-                    Text(diag.severity.localizedBadgeTitle(in: localizer.locale))
+                    Text(diag.severity.localizedBadgeTitle(in: loc))
                         .font(.system(size: 10, weight: .bold))
                         .padding(.horizontal, 8)
                         .padding(.vertical, 3.5)
@@ -390,7 +394,7 @@ struct HealthTabView: View {
                                 .font(.system(size: 13, weight: .semibold))
                                 .foregroundStyle(.white)
                             Spacer()
-                            Text(comp.scope.localizedTitle(in: localizer.locale))
+                            Text(comp.scope.localizedTitle(in: loc))
                                 .font(.system(size: 9.5, weight: .bold))
                                 .padding(.horizontal, 7)
                                 .padding(.vertical, 2.5)
@@ -432,7 +436,10 @@ struct HealthTabView: View {
     // MARK: - 5. Cleanup History, Recovery & Log Export (.txt)
 
     private var cleanupHistoryLauncherCard: some View {
-        Button {
+        let loc = localizer.resolvedLocale
+        let lifetimeStr = ByteFormatting.string(fromByteCount: viewModel.lifetimeReclaimedBytes, locale: loc)
+
+        return Button {
             viewModel.isHistorySheetPresented = true
         } label: {
             GlassBentoCard(cornerRadius: 18, padding: 15) {
@@ -450,7 +457,7 @@ struct HealthTabView: View {
                         Text(localizer.t(.cleanupHistoryCardTitle))
                             .font(.system(size: 14, weight: .semibold))
                             .foregroundStyle(.white)
-                        Text("\(viewModel.cleanupEntries.count) · \(ByteFormatting.string(fromByteCount: viewModel.lifetimeReclaimedBytes))")
+                        Text(localizer.f(.cleanupHistorySummaryLine, viewModel.cleanupEntries.count, lifetimeStr))
                             .font(.system(size: 11.5))
                             .foregroundStyle(AuroraPalette.textSecondary)
                     }
@@ -469,7 +476,8 @@ struct HealthTabView: View {
     // MARK: - 6. Scheduled Reminders, Low-Storage Alerts & Apple Shortcuts
 
     private var scheduleAndShortcutsCard: some View {
-        GlassBentoCard(cornerRadius: 20, padding: 15) {
+        let loc = localizer.resolvedLocale
+        return GlassBentoCard(cornerRadius: 20, padding: 15) {
             VStack(alignment: .leading, spacing: 12) {
                 Label(localizer.t(.schedulesHeader), systemImage: "bell.badge.fill")
                     .font(.system(size: 15, weight: .semibold))
@@ -486,7 +494,7 @@ struct HealthTabView: View {
                             Button {
                                 viewModel.updateReminderCadence(cadence)
                             } label: {
-                                Text(cadence.rawValue)
+                                Text(cadence.localizedTitle(in: loc))
                                     .font(.system(size: 12, weight: active ? .bold : .medium))
                                     .frame(maxWidth: .infinity)
                                     .padding(.vertical, 7)
@@ -503,7 +511,7 @@ struct HealthTabView: View {
                         }
                     }
 
-                    Text(viewModel.scanReminderCadence.scheduleDescription)
+                    Text(viewModel.scanReminderCadence.localizedScheduleDescription(in: loc))
                         .font(.system(size: 11))
                         .foregroundStyle(AuroraPalette.textMuted)
                 }
@@ -521,7 +529,7 @@ struct HealthTabView: View {
                             Button {
                                 viewModel.updateLowStorageThreshold(threshold)
                             } label: {
-                                Text(threshold.rawValue)
+                                Text(threshold.localizedTitle(in: loc))
                                     .font(.system(size: 12, weight: active ? .bold : .medium))
                                     .frame(maxWidth: .infinity)
                                     .padding(.vertical, 7)
@@ -549,7 +557,7 @@ struct HealthTabView: View {
                             .font(.system(size: 12.5, weight: .semibold))
                             .foregroundStyle(.white)
                     }
-                    Text("Built-in AppIntents actions: “Check iPhone Storage Health”, “Open Swipe Declutter”, and “Find Large Videos to Compress”.")
+                    Text(localizer.t(.shortcutsReadyBody))
                         .font(.system(size: 11))
                         .foregroundStyle(AuroraPalette.textSecondary)
                 }
@@ -560,6 +568,7 @@ struct HealthTabView: View {
     // MARK: - 7. Thermal & Power Telemetry
 
     private var telemetryGrid: some View {
+        let loc = localizer.resolvedLocale
         let snap = viewModel.storageSnapshot
         return HStack(spacing: 12) {
             GlassBentoCard(cornerRadius: 18, padding: 14) {
@@ -569,7 +578,7 @@ struct HealthTabView: View {
                             .font(.system(size: 15, weight: .semibold))
                             .foregroundStyle(AppTab.health.primaryAurora)
                         Spacer()
-                        Text(snap.thermalLevel.rawValue)
+                        Text(snap.thermalLevel.localizedTitle(in: loc))
                             .font(.system(size: 11, weight: .bold))
                             .padding(.horizontal, 8)
                             .padding(.vertical, 3)
@@ -579,7 +588,7 @@ struct HealthTabView: View {
                     Text(localizer.t(.thermalStateTitle))
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(.white)
-                    Text(snap.thermalLevel.statusDescription)
+                    Text(snap.thermalLevel.localizedStatusDescription(in: loc))
                         .font(.system(size: 11))
                         .foregroundStyle(AuroraPalette.textSecondary)
                         .lineLimit(2)
@@ -604,9 +613,7 @@ struct HealthTabView: View {
                     Text(localizer.t(.powerBudgetTitle))
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(.white)
-                    Text(snap.isLowPowerModeEnabled
-                         ? "Throttling perceptual batch concurrency to save battery"
-                         : "Hardware POPCNT dHash running at full efficiency")
+                    Text(snap.isLowPowerModeEnabled ? localizer.t(.lowPowerStatusBody) : localizer.t(.fullSpeedStatusBody))
                         .font(.system(size: 11))
                         .foregroundStyle(AuroraPalette.textSecondary)
                         .lineLimit(2)

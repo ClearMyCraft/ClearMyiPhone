@@ -11,7 +11,7 @@ struct RootTabView: View {
                 DeclutterTabView(viewModel: viewModel)
                     .tabItem {
                         Label(
-                            AppTab.declutter.localizedTitle(in: localizer.locale),
+                            AppTab.declutter.localizedTitle(in: localizer.resolvedLocale),
                             systemImage: AppTab.declutter.symbolName
                         )
                     }
@@ -20,7 +20,7 @@ struct RootTabView: View {
                 SimilarTabView(viewModel: viewModel)
                     .tabItem {
                         Label(
-                            AppTab.similar.localizedTitle(in: localizer.locale),
+                            AppTab.similar.localizedTitle(in: localizer.resolvedLocale),
                             systemImage: AppTab.similar.symbolName
                         )
                     }
@@ -29,7 +29,7 @@ struct RootTabView: View {
                 FilesTabView(viewModel: viewModel)
                     .tabItem {
                         Label(
-                            AppTab.files.localizedTitle(in: localizer.locale),
+                            AppTab.files.localizedTitle(in: localizer.resolvedLocale),
                             systemImage: AppTab.files.symbolName
                         )
                     }
@@ -38,7 +38,7 @@ struct RootTabView: View {
                 ShieldTabView(viewModel: viewModel)
                     .tabItem {
                         Label(
-                            AppTab.shield.localizedTitle(in: localizer.locale),
+                            AppTab.shield.localizedTitle(in: localizer.resolvedLocale),
                             systemImage: AppTab.shield.symbolName
                         )
                     }
@@ -47,7 +47,7 @@ struct RootTabView: View {
                 HealthTabView(viewModel: viewModel)
                     .tabItem {
                         Label(
-                            AppTab.health.localizedTitle(in: localizer.locale),
+                            AppTab.health.localizedTitle(in: localizer.resolvedLocale),
                             systemImage: AppTab.health.symbolName
                         )
                     }
@@ -81,27 +81,32 @@ struct RootTabView: View {
         .animation(.spring(response: 0.35, dampingFraction: 0.82), value: viewModel.toastMessage)
         .sheet(item: $viewModel.activeCategoryDetail) { category in
             CategoryDetailSheet(viewModel: viewModel, category: category)
-                .environment(\.locale, localizer.locale.foundationLocale)
+                .environmentObject(localizer)
+                .environment(\.locale, Locale(identifier: localizer.resolvedLocale.rawValue))
                 .preferredColorScheme(.dark)
         }
         .sheet(isPresented: $viewModel.isSwipeSheetPresented) {
             SwipeDeclutterView(viewModel: viewModel)
-                .environment(\.locale, localizer.locale.foundationLocale)
+                .environmentObject(localizer)
+                .environment(\.locale, Locale(identifier: localizer.resolvedLocale.rawValue))
                 .preferredColorScheme(.dark)
         }
         .sheet(isPresented: $viewModel.isOptimizerSheetPresented) {
             MediaOptimizerSheet(viewModel: viewModel)
-                .environment(\.locale, localizer.locale.foundationLocale)
+                .environmentObject(localizer)
+                .environment(\.locale, Locale(identifier: localizer.resolvedLocale.rawValue))
                 .preferredColorScheme(.dark)
         }
         .sheet(isPresented: $viewModel.isHistorySheetPresented) {
             CleanupHistorySheet(viewModel: viewModel)
-                .environment(\.locale, localizer.locale.foundationLocale)
+                .environmentObject(localizer)
+                .environment(\.locale, Locale(identifier: localizer.resolvedLocale.rawValue))
                 .preferredColorScheme(.dark)
         }
         .sheet(isPresented: $viewModel.isVaultSheetPresented) {
             ProtectedVaultSheet(viewModel: viewModel)
-                .environment(\.locale, localizer.locale.foundationLocale)
+                .environmentObject(localizer)
+                .environment(\.locale, Locale(identifier: localizer.resolvedLocale.rawValue))
                 .preferredColorScheme(.dark)
         }
         .onReceive(NotificationCenter.default.publisher(for: ShortcutRouteCommand.notificationName)) { note in

@@ -8,13 +8,25 @@ public enum ScanReminderCadence: String, CaseIterable, Codable, Sendable, Identi
     public var id: String { rawValue }
 
     public var scheduleDescription: String {
+        localizedScheduleDescription(in: .en)
+    }
+
+    public func localizedTitle(in locale: AppLocale) -> String {
+        switch self {
+        case .off: return AppLocalizer.string(.cadenceOffTitle, locale: locale)
+        case .weekly: return AppLocalizer.string(.cadenceWeeklyTitle, locale: locale)
+        case .monthly: return AppLocalizer.string(.cadenceMonthlyTitle, locale: locale)
+        }
+    }
+
+    public func localizedScheduleDescription(in locale: AppLocale) -> String {
         switch self {
         case .off:
-            return "Manual scans only — zero background notifications"
+            return AppLocalizer.string(.cadenceOffDesc, locale: locale)
         case .weekly:
-            return "Sundays at 10:00 AM · Reminder only, never deletes unattended"
+            return AppLocalizer.string(.cadenceWeeklyDesc, locale: locale)
         case .monthly:
-            return "1st of each month at 10:00 AM · Reminder only, never deletes unattended"
+            return AppLocalizer.string(.cadenceMonthlyDesc, locale: locale)
         }
     }
 }
@@ -33,6 +45,19 @@ public enum LowStorageAlertThreshold: String, CaseIterable, Codable, Sendable, I
         case .gb5: return 5_000_000_000
         case .gb10: return 10_000_000_000
         case .gb20: return 20_000_000_000
+        }
+    }
+
+    public func localizedTitle(in locale: AppLocale) -> String {
+        switch self {
+        case .off:
+            return AppLocalizer.string(.cadenceOffTitle, locale: locale)
+        case .gb5:
+            return AppLocalizer.format(.thresholdGBLabel, locale: locale, 5)
+        case .gb10:
+            return AppLocalizer.format(.thresholdGBLabel, locale: locale, 10)
+        case .gb20:
+            return AppLocalizer.format(.thresholdGBLabel, locale: locale, 20)
         }
     }
 }
@@ -63,7 +88,8 @@ public enum ScanScheduleEvaluator {
     public static func evaluateLowStorage(
         freeBytes: Int64,
         threshold: LowStorageAlertThreshold,
-        estimatedReclaimableBytes: Int64
+        estimatedReclaimableBytes: Int64,
+        locale: AppLocale = .en
     ) -> LowStorageAlertEvaluation {
         guard let limit = threshold.thresholdBytes else {
             return LowStorageAlertEvaluation(
@@ -76,20 +102,21 @@ public enum ScanScheduleEvaluator {
         }
 
         let triggered = freeBytes < limit
-        let freeText = ByteFormatting.string(fromByteCount: freeBytes)
-        let reclaimText = ByteFormatting.string(fromByteCount: max(0, estimatedReclaimableBytes))
+        let freeText = ByteFormatting.string(fromByteCount: freeBytes, locale: locale)
+        let thresholdText = threshold.localizedTitle(in: locale)
+        let reclaimText = ByteFormatting.string(fromByteCount: max(0, estimatedReclaimableBytes), locale: locale)
         let body: String
         if estimatedReclaimableBytes > 0 {
-            body = "Only \(freeText) free (below your \(threshold.rawValue) alert). Review ~\(reclaimText) ready to reclaim locally — nothing is deleted without your approval."
+            body = AppLocalizer.format(.lowStorageAlertBodyWithReclaim, locale: locale, freeText, thresholdText, reclaimText)
         } else {
-            body = "Only \(freeText) free (below your \(threshold.rawValue) alert). Run a local Smart Scan to check photos, 4K clips, and Downloads."
+            body = AppLocalizer.format(.lowStorageAlertBodyScanPrompt, locale: locale, freeText, thresholdText)
         }
 
         return LowStorageAlertEvaluation(
             shouldAlert: triggered,
             freeBytes: freeBytes,
             thresholdBytes: limit,
-            alertTitle: "Low iPhone Storage (\(freeText) Free)",
+            alertTitle: AppLocalizer.format(.lowStorageAlertNotificationTitle, locale: locale, freeText),
             alertBody: body
         )
     }

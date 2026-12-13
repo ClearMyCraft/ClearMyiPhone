@@ -77,13 +77,14 @@ struct MediaOptimizerSheet: View {
     }
 
     private var modePicker: some View {
-        HStack(spacing: 7) {
+        let loc = localizer.resolvedLocale
+        return HStack(spacing: 7) {
             ForEach(OptimizerMode.allCases) { item in
                 let active = mode == item
                 Button {
                     mode = item
                 } label: {
-                    Text(item.localizedTitle(in: localizer.locale))
+                    Text(item.localizedTitle(in: loc))
                         .font(.system(size: 12.5, weight: active ? .semibold : .medium))
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
@@ -102,6 +103,7 @@ struct MediaOptimizerSheet: View {
     }
 
     private var summaryHeroCard: some View {
+        let loc = localizer.resolvedLocale
         let estBytes: Int64 = {
             switch mode {
             case .videoCompressor:
@@ -150,6 +152,8 @@ struct MediaOptimizerSheet: View {
             }
         }()
 
+        let estStr = ByteFormatting.string(fromByteCount: estBytes, locale: loc)
+
         return GlassBentoCard(cornerRadius: 20, padding: 16, tint: Color(red: 0.98, green: 0.56, blue: 0.24)) {
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
@@ -168,7 +172,7 @@ struct MediaOptimizerSheet: View {
                         .foregroundStyle(AuroraPalette.keeperEmerald)
                 }
 
-                Text("~\(ByteFormatting.string(fromByteCount: estBytes))")
+                Text(localizer.f(.approxValue, estStr))
                     .font(.system(size: 30, weight: .bold))
                     .foregroundStyle(.white)
 
@@ -180,7 +184,8 @@ struct MediaOptimizerSheet: View {
     }
 
     private var optionsCard: some View {
-        GlassBentoCard(cornerRadius: 18, padding: 14) {
+        let loc = localizer.resolvedLocale
+        return GlassBentoCard(cornerRadius: 18, padding: 14) {
             VStack(alignment: .leading, spacing: 12) {
                 if mode == .videoCompressor {
                     Text(localizer.t(.hevcPresetHeader))
@@ -197,10 +202,10 @@ struct MediaOptimizerSheet: View {
                                     .font(.system(size: 17, weight: .semibold))
                                     .foregroundStyle(selected ? AppTab.declutter.secondaryAurora : Color.white.opacity(0.35))
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(preset.localizedTitle(in: localizer.locale))
+                                    Text(preset.localizedTitle(in: loc))
                                         .font(.system(size: 13, weight: .semibold))
                                         .foregroundStyle(.white)
-                                    Text(preset.localizedSubtitle(in: localizer.locale))
+                                    Text(preset.localizedSubtitle(in: loc))
                                         .font(.system(size: 11))
                                         .foregroundStyle(AuroraPalette.textSecondary)
                                 }
@@ -226,10 +231,10 @@ struct MediaOptimizerSheet: View {
                                     .font(.system(size: 17, weight: .semibold))
                                     .foregroundStyle(selected ? AppTab.declutter.secondaryAurora : Color.white.opacity(0.35))
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(preset.localizedTitle(in: localizer.locale))
+                                    Text(preset.localizedTitle(in: loc))
                                         .font(.system(size: 13, weight: .semibold))
                                         .foregroundStyle(.white)
-                                    Text(preset.localizedSubtitle(in: localizer.locale))
+                                    Text(preset.localizedSubtitle(in: loc))
                                         .font(.system(size: 11))
                                         .foregroundStyle(AuroraPalette.textSecondary)
                                 }
@@ -270,8 +275,9 @@ struct MediaOptimizerSheet: View {
     }
 
     private var videoListSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("\(localizer.t(.oversizedVideosHeader)) (\(viewModel.report.largeVideos.count))")
+        let loc = localizer.resolvedLocale
+        return VStack(alignment: .leading, spacing: 10) {
+            Text(localizer.f(.buttonWithCount, localizer.t(.oversizedVideosHeader), viewModel.report.largeVideos.count))
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(.white)
 
@@ -287,28 +293,31 @@ struct MediaOptimizerSheet: View {
                         for: video,
                         preset: viewModel.selectedCompressionPreset
                     )
+                    let beforeStr = ByteFormatting.string(fromByteCount: est.beforeBytes, locale: loc)
+                    let afterStr = ByteFormatting.string(fromByteCount: est.estimatedAfterBytes, locale: loc)
+
                     GlassBentoCard(cornerRadius: 17, padding: 12) {
                         HStack(spacing: 12) {
                             MediaThumbnailView(candidate: video, cornerRadius: 11)
                                 .frame(width: 68, height: 64)
 
                             VStack(alignment: .leading, spacing: 4) {
-                                Text(video.title)
+                                Text(video.localizedTitle(in: loc))
                                     .font(.system(size: 14, weight: .semibold))
                                     .foregroundStyle(.white)
                                     .lineLimit(1)
 
                                 HStack(spacing: 5) {
-                                    Text(ByteFormatting.string(fromByteCount: est.beforeBytes))
+                                    Text(beforeStr)
                                         .font(.system(size: 12, weight: .medium))
                                         .foregroundStyle(AuroraPalette.textSecondary)
                                     Image(systemName: "arrow.right")
                                         .font(.system(size: 10, weight: .bold))
                                         .foregroundStyle(AuroraPalette.keeperEmerald)
-                                    Text("~\(ByteFormatting.string(fromByteCount: est.estimatedAfterBytes))")
+                                    Text(localizer.f(.approxValue, afterStr))
                                         .font(.system(size: 12, weight: .bold))
                                         .foregroundStyle(AuroraPalette.keeperEmerald)
-                                    Text("(-\(est.savingsPercent)%)")
+                                    Text(localizer.f(.negativePercentParen, est.savingsPercent))
                                         .font(.system(size: 11, weight: .bold))
                                         .foregroundStyle(AuroraPalette.keeperEmerald)
                                 }
@@ -336,6 +345,7 @@ struct MediaOptimizerSheet: View {
     }
 
     private var photoSqueezerSection: some View {
+        let loc = localizer.resolvedLocale
         let photos = viewModel.oversizedPhotoCandidates
         let imageFiles = viewModel.oversizedImageFileItems
 
@@ -369,7 +379,7 @@ struct MediaOptimizerSheet: View {
 
             if !imageFiles.isEmpty {
                 VStack(alignment: .leading, spacing: 9) {
-                    Text("\(localizer.t(.oversizedImageFilesHeader)) (\(imageFiles.count))")
+                    Text(localizer.f(.buttonWithCount, localizer.t(.oversizedImageFilesHeader), imageFiles.count))
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(.white)
 
@@ -378,6 +388,9 @@ struct MediaOptimizerSheet: View {
                             for: fileItem,
                             preset: viewModel.selectedPhotoSqueezePreset
                         )
+                        let beforeStr = ByteFormatting.string(fromByteCount: est.beforeBytes, locale: loc)
+                        let afterStr = ByteFormatting.string(fromByteCount: est.estimatedAfterBytes, locale: loc)
+
                         GlassBentoCard(cornerRadius: 16, padding: 12) {
                             HStack(spacing: 11) {
                                 Image(systemName: "doc.richtext.fill")
@@ -394,7 +407,7 @@ struct MediaOptimizerSheet: View {
                                         .font(.system(size: 13.5, weight: .semibold))
                                         .foregroundStyle(.white)
                                         .lineLimit(1)
-                                    Text("\(ByteFormatting.string(fromByteCount: est.beforeBytes)) → ~\(ByteFormatting.string(fromByteCount: est.estimatedAfterBytes)) (-\(est.savingsPercent)%)")
+                                    Text(localizer.f(.beforeToApproxAfterPercentLine, beforeStr, afterStr, est.savingsPercent))
                                         .font(.system(size: 11.5, weight: .semibold))
                                         .foregroundStyle(AuroraPalette.keeperEmerald)
                                 }
@@ -421,7 +434,7 @@ struct MediaOptimizerSheet: View {
 
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
-                    Text("\(localizer.t(.oversizedPhotosHeader)) (\(photos.count))")
+                    Text(localizer.f(.buttonWithCount, localizer.t(.oversizedPhotosHeader), photos.count))
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(.white)
                     Spacer()
@@ -431,7 +444,7 @@ struct MediaOptimizerSheet: View {
                         } label: {
                             HStack(spacing: 5) {
                                 Image(systemName: "sparkles")
-                                Text("\(localizer.t(.squeezeAllButton)) (\(photos.count))")
+                                Text(localizer.f(.buttonWithCount, localizer.t(.squeezeAllButton), photos.count))
                             }
                             .font(.system(size: 12, weight: .semibold))
                             .padding(.horizontal, 12)
@@ -456,17 +469,28 @@ struct MediaOptimizerSheet: View {
                             for: photo,
                             preset: viewModel.selectedPhotoSqueezePreset
                         )
+                        let beforeStr = ByteFormatting.string(fromByteCount: est.beforeBytes, locale: loc)
+                        let afterStr = ByteFormatting.string(fromByteCount: est.estimatedAfterBytes, locale: loc)
+
                         GlassBentoCard(cornerRadius: 16, padding: 12) {
                             HStack(spacing: 12) {
                                 MediaThumbnailView(candidate: photo, cornerRadius: 10)
                                     .frame(width: 60, height: 58)
 
                                 VStack(alignment: .leading, spacing: 3) {
-                                    Text(photo.title)
+                                    Text(photo.localizedTitle(in: loc))
                                         .font(.system(size: 14, weight: .semibold))
                                         .foregroundStyle(.white)
                                         .lineLimit(1)
-                                    Text("\(photo.resolutionLabel) · \(ByteFormatting.string(fromByteCount: est.beforeBytes)) → ~\(ByteFormatting.string(fromByteCount: est.estimatedAfterBytes)) (-\(est.savingsPercent)%)")
+                                    Text(
+                                        localizer.f(
+                                            .resolutionBeforeToApproxAfterPercentLine,
+                                            photo.resolutionLabel,
+                                            beforeStr,
+                                            afterStr,
+                                            est.savingsPercent
+                                        )
+                                    )
                                         .font(.system(size: 11, weight: .semibold))
                                         .foregroundStyle(AuroraPalette.keeperEmerald)
                                 }
@@ -494,10 +518,11 @@ struct MediaOptimizerSheet: View {
     }
 
     private var livePhotoBatchSection: some View {
+        let loc = localizer.resolvedLocale
         let lives = viewModel.report.livePhotos
         return VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("\(localizer.t(.heavyLivePhotosHeader)) (\(lives.count))")
+                Text(localizer.f(.buttonWithCount, localizer.t(.heavyLivePhotosHeader), lives.count))
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(.white)
                 Spacer()
@@ -507,7 +532,7 @@ struct MediaOptimizerSheet: View {
                     } label: {
                         HStack(spacing: 5) {
                             Image(systemName: "sparkles")
-                            Text("\(localizer.t(.convertAllButton)) (\(lives.count))")
+                            Text(localizer.f(.buttonWithCount, localizer.t(.convertAllButton), lives.count))
                         }
                         .font(.system(size: 12, weight: .semibold))
                         .padding(.horizontal, 12)
@@ -529,17 +554,20 @@ struct MediaOptimizerSheet: View {
             } else {
                 ForEach(lives) { item in
                     let est = MediaOptimizerEngine.estimateLivePhotoStillConversion(for: item)
+                    let beforeStr = ByteFormatting.string(fromByteCount: est.beforeBytes, locale: loc)
+                    let afterStr = ByteFormatting.string(fromByteCount: est.estimatedAfterBytes, locale: loc)
+
                     GlassBentoCard(cornerRadius: 16, padding: 12) {
                         HStack(spacing: 12) {
                             MediaThumbnailView(candidate: item, cornerRadius: 10)
                                 .frame(width: 60, height: 58)
 
                             VStack(alignment: .leading, spacing: 3) {
-                                Text(item.title)
+                                Text(item.localizedTitle(in: loc))
                                     .font(.system(size: 14, weight: .semibold))
                                     .foregroundStyle(.white)
                                     .lineLimit(1)
-                                Text("\(ByteFormatting.string(fromByteCount: est.beforeBytes)) → ~\(ByteFormatting.string(fromByteCount: est.estimatedAfterBytes)) (-\(est.savingsPercent)%)")
+                                Text(localizer.f(.beforeToApproxAfterPercentLine, beforeStr, afterStr, est.savingsPercent))
                                     .font(.system(size: 11, weight: .medium))
                                     .foregroundStyle(AuroraPalette.keeperEmerald)
                             }
@@ -566,27 +594,32 @@ struct MediaOptimizerSheet: View {
     }
 
     private var completedHistorySection: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        let loc = localizer.resolvedLocale
+        return VStack(alignment: .leading, spacing: 8) {
             Text(localizer.t(.completedOptimizationsHeader))
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(.white)
 
             ForEach(viewModel.completedOptimizations.prefix(5)) { done in
+                let beforeStr = ByteFormatting.string(fromByteCount: done.beforeBytes, locale: loc)
+                let afterStr = ByteFormatting.string(fromByteCount: done.afterBytes, locale: loc)
+                let savedStr = ByteFormatting.string(fromByteCount: done.savedBytes, locale: loc)
+
                 GlassBentoCard(cornerRadius: 14, padding: 11) {
                     HStack {
                         Image(systemName: "checkmark.circle.fill")
                             .foregroundStyle(AuroraPalette.keeperEmerald)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(done.title)
+                            Text(DemoLocalization.localizedMediaTitle(id: done.id, locale: loc) ?? done.title)
                                 .font(.system(size: 13, weight: .semibold))
                                 .foregroundStyle(.white)
                                 .lineLimit(1)
-                            Text("\(ByteFormatting.string(fromByteCount: done.beforeBytes)) → \(ByteFormatting.string(fromByteCount: done.afterBytes))")
+                            Text(localizer.f(.beforeToAfterLine, beforeStr, afterStr))
                                 .font(.system(size: 11))
                                 .foregroundStyle(AuroraPalette.textSecondary)
                         }
                         Spacer()
-                        Text("-\(ByteFormatting.string(fromByteCount: done.savedBytes))")
+                        Text(localizer.f(.negativeValue, savedStr))
                             .font(.system(size: 12, weight: .bold))
                             .foregroundStyle(AuroraPalette.keeperEmerald)
                     }

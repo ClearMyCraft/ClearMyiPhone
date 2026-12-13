@@ -1,0 +1,9 @@
+"shortcut.check_storage.title" = "Comprobar salud de almacenamiento del iPhone";
+"shortcut.check_storage.description" = "Lee la capacidad libre del iPhone, la caché purgable APFS y el estado de Datos del sistema 100% en el dispositivo.";
+"shortcut.check_storage.short_title" = "Salud de almacenamiento";
+"shortcut.open_swipe.title" = "Abrir limpieza por gestos";
+"shortcut.open_swipe.description" = "Abre ClearMyiPhone directamente en el mazo rápido de fotos por gestos izquierda/derecha.";
+"shortcut.open_swipe.short_title" = "Limpieza por gestos";
+"shortcut.find_videos.title" = "Buscar videos grandes para comprimir";
+"shortcut.find_videos.description" = "Abre ClearMyiPhone directamente en el compresor HEVC por hardware y optimizador de Live Photos.";
+"shortcut.find_videos.short_title" = "Comprimir videos";

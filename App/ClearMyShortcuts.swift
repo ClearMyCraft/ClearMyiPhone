@@ -12,32 +12,54 @@ public enum ShortcutRouteCommand: String, Sendable {
 
 /// Apple Shortcuts / Action Button / Back Tap action: Check iPhone Storage Health 100% locally.
 public struct CheckStorageHealthIntent: AppIntent {
-    public static let title: LocalizedStringResource = "Check iPhone Storage Health"
+    public static let title = LocalizedStringResource(
+        "shortcut.check_storage.title",
+        defaultValue: "Check iPhone Storage Health"
+    )
     public static let description = IntentDescription(
-        "Reads available iPhone capacity, APFS purgeable system cache, and System Data health 100% locally on-device."
+        LocalizedStringResource(
+            "shortcut.check_storage.description",
+            defaultValue: "Reads available iPhone capacity, APFS purgeable system cache, and System Data health 100% locally on-device."
+        )
     )
     public static let openAppWhenRun: Bool = false
 
     public init() {}
 
     public func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog {
+        let activeLocale = await MainActor.run { AppLocalizer.shared.resolvedLocale }
         let snapshot = StorageHealthMonitor.currentSnapshot()
-        let diagnosis = SystemDataExplainer.diagnose(snapshot: snapshot)
+        let diagnosis = SystemDataExplainer.diagnose(snapshot: snapshot, locale: activeLocale)
 
-        let freeStr = ByteFormatting.string(fromByteCount: snapshot.availableImportantBytes)
-        let usedStr = ByteFormatting.string(fromByteCount: snapshot.usedBytes)
-        let purgeStr = ByteFormatting.string(fromByteCount: snapshot.purgeableSystemBytes)
+        let freeStr = ByteFormatting.string(fromByteCount: snapshot.availableImportantBytes, locale: activeLocale)
+        let usedStr = ByteFormatting.string(fromByteCount: snapshot.usedBytes, locale: activeLocale)
+        let purgeStr = ByteFormatting.string(fromByteCount: snapshot.purgeableSystemBytes, locale: activeLocale)
 
-        let summary = "\(freeStr) available (\(snapshot.usedPercentageInt)% full, \(usedStr) used, \(purgeStr) APFS purgeable cache). \(diagnosis.headline)."
+        let summary = await MainActor.run {
+            AppLocalizer.shared.f(
+                .shortcutStorageHealthSummary,
+                freeStr,
+                snapshot.usedPercentageInt,
+                usedStr,
+                purgeStr,
+                diagnosis.headline
+            )
+        }
         return .result(value: summary, dialog: IntentDialog(stringLiteral: summary))
     }
 }
 
 /// Apple Shortcuts / Action Button / Back Tap action: Open Swipe Declutter fast photo card deck.
 public struct OpenSwipeDeclutterIntent: AppIntent {
-    public static let title: LocalizedStringResource = "Open Swipe Declutter"
+    public static let title = LocalizedStringResource(
+        "shortcut.open_swipe.title",
+        defaultValue: "Open Swipe Declutter"
+    )
     public static let description = IntentDescription(
-        "Opens ClearMyiPhone directly into the fast left/right Swipe Declutter photo deck."
+        LocalizedStringResource(
+            "shortcut.open_swipe.description",
+            defaultValue: "Opens ClearMyiPhone directly into the fast left/right Swipe Declutter photo deck."
+        )
     )
     public static let openAppWhenRun: Bool = true
 
@@ -53,9 +75,15 @@ public struct OpenSwipeDeclutterIntent: AppIntent {
 
 /// Apple Shortcuts / Action Button / Back Tap action: Find Large Videos to Compress via hardware HEVC.
 public struct FindLargeVideosIntent: AppIntent {
-    public static let title: LocalizedStringResource = "Find Large Videos to Compress"
+    public static let title = LocalizedStringResource(
+        "shortcut.find_videos.title",
+        defaultValue: "Find Large Videos to Compress"
+    )
     public static let description = IntentDescription(
-        "Opens ClearMyiPhone directly into the hardware HEVC Video Compressor & Live Photo optimizer."
+        LocalizedStringResource(
+            "shortcut.find_videos.description",
+            defaultValue: "Opens ClearMyiPhone directly into the hardware HEVC Video Compressor & Live Photo optimizer."
+        )
     )
     public static let openAppWhenRun: Bool = true
 
@@ -78,7 +106,10 @@ public struct ClearMyShortcutsProvider: AppShortcutsProvider {
                 "Check storage health in \(.applicationName)",
                 "Check free space with \(.applicationName)"
             ],
-            shortTitle: "Storage Health",
+            shortTitle: LocalizedStringResource(
+                "shortcut.check_storage.short_title",
+                defaultValue: "Storage Health"
+            ),
             systemImageName: "internaldrive.fill"
         )
         AppShortcut(
@@ -87,7 +118,10 @@ public struct ClearMyShortcutsProvider: AppShortcutsProvider {
                 "Open Swipe Declutter in \(.applicationName)",
                 "Declutter photos with \(.applicationName)"
             ],
-            shortTitle: "Swipe Declutter",
+            shortTitle: LocalizedStringResource(
+                "shortcut.open_swipe.short_title",
+                defaultValue: "Swipe Declutter"
+            ),
             systemImageName: "hand.draw.fill"
         )
         AppShortcut(
@@ -96,7 +130,10 @@ public struct ClearMyShortcutsProvider: AppShortcutsProvider {
                 "Compress large videos in \(.applicationName)",
                 "Find large videos with \(.applicationName)"
             ],
-            shortTitle: "Compress Videos",
+            shortTitle: LocalizedStringResource(
+                "shortcut.find_videos.short_title",
+                defaultValue: "Compress Videos"
+            ),
             systemImageName: "film.circle.fill"
         )
     }

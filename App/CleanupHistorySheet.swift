@@ -53,15 +53,16 @@ struct CleanupHistorySheet: View {
     }
 
     private var summaryHeroCard: some View {
-        GlassBentoCard(cornerRadius: 22, padding: 17, tint: AppTab.health.primaryAurora) {
+        let loc = localizer.resolvedLocale
+        return GlassBentoCard(cornerRadius: 22, padding: 17, tint: AppTab.health.primaryAurora) {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
-                    Label("LOCAL CLEANUP LEDGER", systemImage: "clock.arrow.circlepath")
+                    Label(localizer.t(.cleanupLedgerEyebrow), systemImage: "clock.arrow.circlepath")
                         .font(.system(size: 11, weight: .bold))
                         .tracking(0.85)
                         .foregroundStyle(AppTab.health.secondaryAurora)
                     Spacer()
-                    Text("\(viewModel.cleanupEntries.count) batches")
+                    Text(localizer.f(.cleanupBatchesBadge, viewModel.cleanupEntries.count))
                         .font(.system(size: 11, weight: .bold))
                         .padding(.horizontal, 8)
                         .padding(.vertical, 3)
@@ -69,11 +70,11 @@ struct CleanupHistorySheet: View {
                         .foregroundStyle(.white.opacity(0.88))
                 }
 
-                Text(ByteFormatting.string(fromByteCount: viewModel.lifetimeReclaimedBytes))
+                Text(ByteFormatting.string(fromByteCount: viewModel.lifetimeReclaimedBytes, locale: loc))
                     .font(.system(size: 32, weight: .bold))
                     .foregroundStyle(AppTab.health.heroMetricGradient)
 
-                Text("reclaimed across local cleanups · Photos stay in iOS Recently Deleted for 30 days and Downloads are quarantined for 1-tap restore.")
+                Text(localizer.t(.cleanupLedgerHeroBody))
                     .font(.system(size: 12))
                     .foregroundStyle(AuroraPalette.textSecondary)
 
@@ -81,7 +82,7 @@ struct CleanupHistorySheet: View {
                     ShareLink(item: logURL) {
                         HStack(spacing: 6) {
                             Image(systemName: "doc.text.fill")
-                            Text("Export Plain-Text Cleanup Log (.txt)")
+                            Text(localizer.t(.exportPlainTextLogButton))
                         }
                         .font(.system(size: 12, weight: .semibold))
                         .padding(.horizontal, 13)
@@ -101,10 +102,10 @@ struct CleanupHistorySheet: View {
                 Image(systemName: "tray.fill")
                     .font(.system(size: 26))
                     .foregroundStyle(AuroraPalette.textMuted)
-                Text("No Cleanups Recorded Yet")
+                Text(localizer.t(.noCleanupsRecordedTitle))
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(.white)
-                Text("Every photo batch, HEVC compression, or Downloads cleanup you run is logged locally here with recovery status.")
+                Text(localizer.t(.noCleanupsRecordedBody))
                     .font(.system(size: 12))
                     .foregroundStyle(AuroraPalette.textSecondary)
                     .multilineTextAlignment(.center)
@@ -114,7 +115,11 @@ struct CleanupHistorySheet: View {
     }
 
     private func historyRowCard(_ entry: CleanupHistoryEntry) -> some View {
-        GlassBentoCard(cornerRadius: 18, padding: 14) {
+        let loc = localizer.resolvedLocale
+        let dateStyle = Date.FormatStyle(date: .abbreviated, time: .shortened).locale(loc.foundationLocale)
+        let freedStr = ByteFormatting.string(fromByteCount: entry.bytesFreed, locale: loc)
+
+        return GlassBentoCard(cornerRadius: 18, padding: 14) {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(alignment: .center) {
                     Image(systemName: entry.kind.symbolName)
@@ -122,24 +127,24 @@ struct CleanupHistorySheet: View {
                         .foregroundStyle(AppTab.health.primaryAurora)
 
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(entry.kind.rawValue)
+                        Text(entry.kind.localizedTitle(in: loc))
                             .font(.system(size: 14, weight: .semibold))
                             .foregroundStyle(.white)
-                        Text(entry.timestamp.formatted(date: .abbreviated, time: .shortened))
+                        Text(entry.timestamp.formatted(dateStyle))
                             .font(.system(size: 11))
                             .foregroundStyle(AuroraPalette.textMuted)
                     }
 
                     Spacer()
 
-                    Text("+\(ByteFormatting.string(fromByteCount: entry.bytesFreed))")
+                    Text(localizer.f(.positiveValue, freedStr))
                         .font(.system(size: 14, weight: .bold))
                         .foregroundStyle(AuroraPalette.keeperEmerald)
                 }
 
                 VStack(alignment: .leading, spacing: 3) {
                     ForEach(entry.itemTitles.prefix(3), id: \.self) { title in
-                        Text("• \(title)")
+                        Text(localizer.f(.bulletItemLine, entry.localizedItemTitle(title, in: loc)))
                             .font(.system(size: 11, design: .monospaced))
                             .foregroundStyle(AuroraPalette.textSecondary)
                             .lineLimit(1)
@@ -151,7 +156,7 @@ struct CleanupHistorySheet: View {
                         Image(systemName: "lifepreserver.fill")
                             .font(.system(size: 10))
                             .foregroundStyle(AuroraPalette.keeperEmerald)
-                        Text(entry.recoveryStatus.badgeLabel())
+                        Text(entry.recoveryStatus.localizedBadgeLabel(in: loc))
                             .font(.system(size: 11, weight: .semibold))
                             .foregroundStyle(AuroraPalette.keeperEmerald)
                     }

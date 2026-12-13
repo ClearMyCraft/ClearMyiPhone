@@ -1,0 +1,9 @@
+"shortcut.check_storage.title" = "iPhoneストレージ状態を確認";
+"shortcut.check_storage.description" = "iPhoneの空き容量、APFSパージ可能キャッシュ、システムデータの健全性を100%端末内で確認します。";
+"shortcut.check_storage.short_title" = "ストレージ状態";
+"shortcut.open_swipe.title" = "スワイプ整理を開く";
+"shortcut.open_swipe.description" = "ClearMyiPhoneを左右スワイプの高速写真仕分けデッキで直接開きます。";
+"shortcut.open_swipe.short_title" = "スワイプ整理";
+"shortcut.find_videos.title" = "圧縮できる大容量動画を検索";
+"shortcut.find_videos.description" = "ClearMyiPhoneをハードウェアHEVC動画圧縮＆Live Photo最適化画面で直接開きます。";
+"shortcut.find_videos.short_title" = "動画を圧縮";

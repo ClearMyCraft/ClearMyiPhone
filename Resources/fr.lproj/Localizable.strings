@@ -1,0 +1,9 @@
+"shortcut.check_storage.title" = "Vérifier l’état du stockage de l’iPhone";
+"shortcut.check_storage.description" = "Lit la capacité libre de l’iPhone, le cache APFS purgeable et l’état des Données système 100 % localement.";
+"shortcut.check_storage.short_title" = "État du stockage";
+"shortcut.open_swipe.title" = "Ouvrir le tri par glissement";
+"shortcut.open_swipe.description" = "Ouvre ClearMyiPhone directement dans la pile rapide de tri photo gauche/droite.";
+"shortcut.open_swipe.short_title" = "Tri par glissement";
+"shortcut.find_videos.title" = "Trouver les vidéos volumineuses à compresser";
+"shortcut.find_videos.description" = "Ouvre ClearMyiPhone directement dans le compresseur vidéo matériel HEVC et l’optimiseur Live Photos.";
+"shortcut.find_videos.short_title" = "Compresser les vidéos";

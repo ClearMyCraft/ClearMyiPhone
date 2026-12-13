@@ -1,0 +1,4 @@
+"NSPhotoLibraryUsageDescription" = "ClearMyiPhone analysiert deine Fotos, Bildschirmfotos, Serienbilder und Videos zu 100 % lokal auf diesem iPhone. Nichts wird jemals in die Cloud hochgeladen.";
+"NSPhotoLibraryAddUsageDescription" = "ClearMyiPhone speichert hardwarekomprimierte HEVC-Videos, per ImageIO verkleinerte Fotos und extrahierte Live-Photo-Standbilder direkt in deiner lokalen Fotomediathek.";
+"NSCalendarsFullAccessUsageDescription" = "ClearMyiPhone prüft deine Kalender zu 100 % lokal auf diesem iPhone auf Spam-Abonnements und Phishing-Termine. Kalenderdaten verlassen niemals dein Gerät.";
+"NSContactsUsageDescription" = "ClearMyiPhone prüft deine Kontakte zu 100 % lokal auf diesem iPhone und erstellt vor dem Zusammenführen ein lokales .vcf-Backup. Kontakte verlassen niemals dein Gerät.";

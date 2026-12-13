@@ -1,0 +1,4 @@
+"NSPhotoLibraryUsageDescription" = "ClearMyiPhoneは写真、スクリーンショット、連写、動画を100%このiPhone内だけで解析して重複を検出します。クラウド送信は一切ありません。";
+"NSPhotoLibraryAddUsageDescription" = "ClearMyiPhoneはハードウェアHEVC圧縮した動画、ImageIOで軽量化した写真、抽出したLive Photo静止画をローカル写真ライブラリに保存します。";
+"NSCalendarsFullAccessUsageDescription" = "ClearMyiPhoneはカレンダーを100%このiPhone内だけで検査し、不審なスパム購読やフィッシング招待を検出します。データが端末外へ出ることはありません。";
+"NSContactsUsageDescription" = "ClearMyiPhoneは連絡先を100%このiPhone内だけで解析し、ローカル.vcfバックアップを作成してから重複を統合します。連絡先データは端末外へ送信されません。";

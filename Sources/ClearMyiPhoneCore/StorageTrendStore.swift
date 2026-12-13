@@ -41,8 +41,26 @@ public struct CategoryGrowthDelta: Identifiable, Hashable, Sendable {
     }
 
     public var formattedSignedDelta: String {
-        if deltaBytes == 0 { return "No change" }
-        let absFormatted = ByteFormatting.string(fromByteCount: abs(deltaBytes))
+        localizedFormattedSignedDelta(in: .en)
+    }
+
+    public func localizedCategoryName(in locale: AppLocale) -> String {
+        switch categoryName {
+        case "4K Videos": return AppLocalizer.string(.trendCat4KVideos, locale: locale)
+        case "Screenshots": return AppLocalizer.string(.trendCatScreenshots, locale: locale)
+        case "Similar & Bursts": return AppLocalizer.string(.trendCatSimilarBursts, locale: locale)
+        case "Live Photos": return AppLocalizer.string(.trendCatLivePhotos, locale: locale)
+        case "Blurry Shots": return AppLocalizer.string(.trendCatBlurryShots, locale: locale)
+        case "Downloads & Files": return AppLocalizer.string(.trendCatDownloadsFiles, locale: locale)
+        default: return categoryName
+        }
+    }
+
+    public func localizedFormattedSignedDelta(in locale: AppLocale) -> String {
+        if deltaBytes == 0 {
+            return AppLocalizer.string(.trendNoChange, locale: locale)
+        }
+        let absFormatted = ByteFormatting.string(fromByteCount: abs(deltaBytes), locale: locale)
         return deltaBytes > 0 ? "+\(absFormatted)" : "-\(absFormatted)"
     }
 }

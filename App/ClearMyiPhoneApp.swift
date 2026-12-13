@@ -22,8 +22,11 @@ struct ClearMyiPhoneApp: App {
         WindowGroup {
             RootTabView(viewModel: viewModel)
                 .environmentObject(localizer)
-                .environment(\.locale, localizer.locale.foundationLocale)
+                .environment(\.locale, Locale(identifier: localizer.resolvedLocale.rawValue))
                 .preferredColorScheme(.dark)
+                .onChange(of: localizer.resolvedLocale) { _, newLocale in
+                    viewModel.refreshForLocale(newLocale)
+                }
         }
     }
 }

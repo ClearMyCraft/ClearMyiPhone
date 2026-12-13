@@ -10,14 +10,23 @@ public enum MediaOptimizerError: Error, LocalizedError {
     case exportFailed(String)
     case primaryPhotoResourceMissing
 
-    public var errorDescription: String? {
+    public func localizedDescription(in locale: AppLocale) -> String {
         switch self {
-        case .assetNotFound: return "Photo Library asset could not be located."
-        case .avAssetUnavailable: return "Local video stream is unavailable offline."
-        case .exportSessionUnavailable: return "Hardware HEVC encoder could not be initialized for this clip."
-        case .exportFailed(let msg): return "Video compression failed: \(msg)"
-        case .primaryPhotoResourceMissing: return "Could not locate full-resolution still photo resource inside Live Photo."
+        case .assetNotFound:
+            return AppLocalizer.string(.errorMediaAssetNotFound, locale: locale)
+        case .avAssetUnavailable:
+            return AppLocalizer.string(.errorMediaAVAssetUnavailable, locale: locale)
+        case .exportSessionUnavailable:
+            return AppLocalizer.string(.errorMediaExportSessionUnavailable, locale: locale)
+        case .exportFailed(let msg):
+            return AppLocalizer.format(.errorMediaExportFailed, locale: locale, msg)
+        case .primaryPhotoResourceMissing:
+            return AppLocalizer.string(.errorMediaStillResourceMissing, locale: locale)
         }
+    }
+
+    public var errorDescription: String? {
+        localizedDescription(in: AppLocalizer.currentSavedOrSystemLocale())
     }
 }
 

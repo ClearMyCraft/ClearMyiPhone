@@ -62,18 +62,20 @@ struct SwipeDeclutterView: View {
     }
 
     private var filterOptions: [SwipeDeckFilter] {
+        let loc = localizer.resolvedLocale
         var list: [SwipeDeckFilter] = [.recent, .similarBursts, .screenshots]
-        for bucket in viewModel.swipeMonthBuckets.prefix(6) {
+        for bucket in viewModel.swipeMonthBuckets(in: loc).prefix(6) {
             list.append(.month(id: bucket.id, label: bucket.label))
         }
         return list
     }
 
     private var filterStrip: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
+        let loc = localizer.resolvedLocale
+        return ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 ForEach(filterOptions) { option in
-                    let active = viewModel.swipeEngine.filter == option
+                    let active = viewModel.swipeEngine.filter.id == option.id
                     Button {
                         dragOffset = .zero
                         viewModel.setSwipeFilter(option)
@@ -81,7 +83,7 @@ struct SwipeDeclutterView: View {
                         HStack(spacing: 5) {
                             Image(systemName: option.symbolName)
                                 .font(.system(size: 11, weight: .semibold))
-                            Text(option.title)
+                            Text(option.localizedTitle(in: loc))
                                 .font(.system(size: 12, weight: active ? .semibold : .medium))
                         }
                         .padding(.horizontal, 12)
@@ -105,14 +107,15 @@ struct SwipeDeclutterView: View {
     }
 
     private var stagedSavingsBar: some View {
-        GlassBentoCard(cornerRadius: 16, padding: 12) {
+        let loc = localizer.resolvedLocale
+        return GlassBentoCard(cornerRadius: 16, padding: 12) {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(localizer.t(.stagedSavingsEyebrow))
                         .font(.system(size: 10, weight: .bold))
                         .tracking(0.8)
                         .foregroundStyle(AuroraPalette.textMuted)
-                    Text(ByteFormatting.string(fromByteCount: viewModel.swipeEngine.stagedSavingsBytes))
+                    Text(ByteFormatting.string(fromByteCount: viewModel.swipeEngine.stagedSavingsBytes, locale: loc))
                         .font(.system(size: 20, weight: .bold))
                         .foregroundStyle(AppTab.declutter.heroMetricGradient)
                 }
@@ -120,10 +123,16 @@ struct SwipeDeclutterView: View {
                 Spacer()
 
                 VStack(alignment: .trailing, spacing: 2) {
-                    Text("\(viewModel.swipeEngine.stagedTrashCount) staged · \(viewModel.swipeEngine.keptIDs.count) kept")
+                    Text(
+                        localizer.f(
+                            .swipeStagedAndKeptSummary,
+                            viewModel.swipeEngine.stagedTrashCount,
+                            viewModel.swipeEngine.keptIDs.count
+                        )
+                    )
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(.white.opacity(0.9))
-                    Text("\(viewModel.swipeEngine.remainingCount) remaining in deck")
+                    Text(localizer.f(.swipeRemainingInDeckSummary, viewModel.swipeEngine.remainingCount))
                         .font(.system(size: 11))
                         .foregroundStyle(AuroraPalette.textSecondary)
                 }
@@ -148,7 +157,7 @@ struct SwipeDeclutterView: View {
                     .overlay(alignment: .topLeading) {
                         if dragOffset.width > 24 {
                             decisionStamp(
-                                text: "KEEP",
+                                text: localizer.t(.swipeStampKeep),
                                 color: AuroraPalette.keeperEmerald,
                                 opacity: Double(min(1.0, (dragOffset.width - 20) / 85.0))
                             )
@@ -158,7 +167,7 @@ struct SwipeDeclutterView: View {
                     .overlay(alignment: .topTrailing) {
                         if dragOffset.width < -24 {
                             decisionStamp(
-                                text: "STAGE TRASH",
+                                text: localizer.t(.swipeStampStageTrash),
                                 color: Color(red: 0.98, green: 0.32, blue: 0.44),
                                 opacity: Double(min(1.0, (-dragOffset.width - 20) / 85.0))
                             )
@@ -202,7 +211,8 @@ struct SwipeDeclutterView: View {
     }
 
     private func swipeCardView(_ item: MediaCandidate, isTopCard: Bool) -> some View {
-        GlassBentoCard(cornerRadius: 24, padding: 12) {
+        let loc = localizer.resolvedLocale
+        return GlassBentoCard(cornerRadius: 24, padding: 12) {
             VStack(alignment: .leading, spacing: 11) {
                 ZStack(alignment: .topTrailing) {
                     MediaThumbnailView(candidate: item, cornerRadius: 17)
@@ -210,7 +220,7 @@ struct SwipeDeclutterView: View {
                         .frame(height: 256)
 
                     HStack(spacing: 6) {
-                        Text(item.formattedSize)
+                        Text(item.localizedFormattedSize(in: loc))
                             .font(.system(size: 12, weight: .bold))
                             .padding(.horizontal, 9)
                             .padding(.vertical, 5)
@@ -218,7 +228,7 @@ struct SwipeDeclutterView: View {
                             .foregroundStyle(.white)
 
                         if item.isLivePhoto {
-                            Label("Live", systemImage: "livephoto")
+                            Label(localizer.t(.liveBadge), systemImage: "livephoto")
                                 .font(.system(size: 11, weight: .semibold))
                                 .padding(.horizontal, 8)
                                 .padding(.vertical, 5)
@@ -231,11 +241,11 @@ struct SwipeDeclutterView: View {
 
                 HStack(alignment: .center) {
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(item.title)
+                        Text(item.localizedTitle(in: loc))
                             .font(.system(size: 16, weight: .bold))
                             .foregroundStyle(.white)
                             .lineLimit(1)
-                        Text("\(item.subtitle) · \(item.resolutionLabel)")
+                        Text(localizer.f(.pairSeparatedByDot, item.localizedSubtitle(in: loc), item.resolutionLabel))
                             .font(.system(size: 12))
                             .foregroundStyle(AuroraPalette.textSecondary)
                             .lineLimit(1)
@@ -254,7 +264,7 @@ struct SwipeDeclutterView: View {
                                 .foregroundStyle(AuroraPalette.keeperEmerald)
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel("Keep Protected in Vault")
+                        .accessibilityLabel(localizer.t(.keepProtectedInVaultAccessibility))
                     }
                 }
             }
@@ -341,19 +351,21 @@ struct SwipeDeclutterView: View {
     }
 
     private var commitStagedTrashButton: some View {
-        Button {
+        let loc = localizer.resolvedLocale
+        let reclaimStr = ByteFormatting.string(fromByteCount: viewModel.swipeEngine.stagedSavingsBytes, locale: loc)
+        return Button {
             Task { await viewModel.commitSwipeStagedToTrash() }
         } label: {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("\(localizer.t(.moveStagedToTrashButton)) (\(viewModel.swipeEngine.stagedTrashCount))")
+                    Text(localizer.f(.buttonWithCount, localizer.t(.moveStagedToTrashButton), viewModel.swipeEngine.stagedTrashCount))
                         .font(.system(size: 14, weight: .bold))
                     Text(localizer.t(.recentlyDeletedRecoverySub))
                         .font(.system(size: 11, weight: .regular))
                         .opacity(0.85)
                 }
                 Spacer()
-                Text("\(localizer.t(.reclaimPrefix)) \(ByteFormatting.string(fromByteCount: viewModel.swipeEngine.stagedSavingsBytes))")
+                Text(localizer.f(.reclaimAmountLine, reclaimStr))
                     .font(.system(size: 13, weight: .bold))
                     .padding(.horizontal, 11)
                     .padding(.vertical, 6)

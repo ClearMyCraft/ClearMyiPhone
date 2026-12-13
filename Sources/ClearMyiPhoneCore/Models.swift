@@ -2,10 +2,28 @@ import Foundation
 
 public enum ByteFormatting {
     public static func string(fromByteCount bytes: Int64) -> String {
+        string(fromByteCount: bytes, locale: .en)
+    }
+
+    public static func string(fromByteCount bytes: Int64, locale: AppLocale) -> String {
         let clamped = max(Int64(0), bytes)
-        let units = ["B", "KB", "MB", "GB", "TB"]
+        let units: [String]
+        let usesCommaDecimal: Bool
+
+        switch locale {
+        case .fr:
+            units = ["o", "Ko", "Mo", "Go", "To"]
+            usesCommaDecimal = true
+        case .es, .de:
+            units = ["B", "KB", "MB", "GB", "TB"]
+            usesCommaDecimal = true
+        case .en, .ja, .zhHans:
+            units = ["B", "KB", "MB", "GB", "TB"]
+            usesCommaDecimal = false
+        }
+
         if clamped < 1000 {
-            return "\(clamped) B"
+            return "\(clamped) \(units[0])"
         }
         var value = Double(clamped)
         var unitIndex = 0
@@ -13,11 +31,14 @@ public enum ByteFormatting {
             value /= 1000.0
             unitIndex += 1
         }
+        let rawNumber: String
         if value >= 100 || unitIndex <= 1 {
-            return String(format: "%.0f %@", value, units[unitIndex])
+            rawNumber = String(format: "%.0f", value)
         } else {
-            return String(format: "%.1f %@", value, units[unitIndex])
+            let formatted = String(format: "%.1f", value)
+            rawNumber = usesCommaDecimal ? formatted.replacingOccurrences(of: ".", with: ",") : formatted
         }
+        return "\(rawNumber) \(units[unitIndex])"
     }
 }
 
@@ -31,23 +52,11 @@ public enum DeclutterCategory: String, CaseIterable, Codable, Sendable, Identifi
     public var id: String { rawValue }
 
     public var title: String {
-        switch self {
-        case .similarBursts: return "Similar & Bursts"
-        case .screenshots: return "Screenshots & Recordings"
-        case .largeVideos: return "Oversized 4K Videos"
-        case .blurry: return "Blurry & Accidental"
-        case .livePhotos: return "Heavy Live Photos"
-        }
+        localizedTitle(in: .en)
     }
 
     public var subtitle: String {
-        switch self {
-        case .similarBursts: return "Keeps sharpest shot, flags redundant burst copies"
-        case .screenshots: return "Old screen captures & high-bitrate recordings"
-        case .largeVideos: return "4K60, ProRes & slow-mo clips ranked largest-first"
-        case .blurry: return "Low edge-sharpness & pocket-blur captures"
-        case .livePhotos: return "Paired motion-video frames occupying extra space"
-        }
+        localizedSubtitle(in: .en)
     }
 
     public var symbolName: String {
@@ -71,18 +80,7 @@ public enum DeclutterCategory: String, CaseIterable, Codable, Sendable, Identifi
 
     /// Plain-language "Why this is safe" guarantee surfaced in category cards and review sheets.
     public var safetyReason: String {
-        switch self {
-        case .similarBursts:
-            return "Highest-sharpness Best Shot stays unselected; removed copies stay recoverable in iOS Photos → Recently Deleted for 30 days."
-        case .screenshots:
-            return "Only flags screen captures and screen recordings; every removed item stays recoverable in iOS Photos → Recently Deleted for 30 days."
-        case .largeVideos:
-            return "Opt-in review only — never auto-selected; compress via HEVC to keep the full clip or recover from Recently Deleted for 30 days."
-        case .blurry:
-            return "Opt-in review only — flags low edge-sharpness captures while keeping every item recoverable in Recently Deleted for 30 days."
-        case .livePhotos:
-            return "Opt-in review only — extract a full-resolution crisp still first or recover the original Live Photo for 30 days."
-        }
+        localizedSafetyReason(in: .en)
     }
 
     public func localizedTitle(in locale: AppLocale) -> String {
@@ -214,11 +212,20 @@ public struct MediaCandidate: Identifiable, Hashable, Codable, Sendable {
     }
 
     public var megapixelsString: String {
+        localizedMegapixelsString(in: .en)
+    }
+
+    public func localizedMegapixelsString(in locale: AppLocale) -> String {
         let mp = Double(pixelCount) / 1_000_000.0
+        let unit = (locale == .fr) ? "Mpx" : "MP"
         if mp >= 10 {
-            return String(format: "%.0f MP", mp)
+            return String(format: "%.0f %@", mp, unit)
         }
-        return String(format: "%.1f MP", mp)
+        let num = String(format: "%.1f", mp)
+        let localizedNum = (locale == .es || locale == .de || locale == .fr)
+            ? num.replacingOccurrences(of: ".", with: ",")
+            : num
+        return "\(localizedNum) \(unit)"
     }
 
     public var resolutionLabel: String {
@@ -227,6 +234,10 @@ public struct MediaCandidate: Identifiable, Hashable, Codable, Sendable {
 
     public var formattedSize: String {
         ByteFormatting.string(fromByteCount: byteSize)
+    }
+
+    public func localizedFormattedSize(in locale: AppLocale) -> String {
+        ByteFormatting.string(fromByteCount: byteSize, locale: locale)
     }
 
     public var formattedDuration: String? {
@@ -242,6 +253,54 @@ public struct MediaCandidate: Identifiable, Hashable, Codable, Sendable {
         let megapixelBonus = min(48.0, Double(pixelCount) / 1_000_000.0) * 0.65
         let liveBonus = isLivePhoto ? 2.0 : 0.0
         return sharpnessScore + megapixelBonus + liveBonus
+    }
+
+    public func localizedTitle(in locale: AppLocale) -> String {
+        if let demoTitle = DemoLocalization.localizedMediaTitle(id: id, locale: locale) {
+            return demoTitle
+        }
+        switch title {
+        case "iPhone Screenshot":
+            return AppLocalizer.string(.fallbackScreenshotTitle, locale: locale)
+        case "iPhone Video Clip":
+            return AppLocalizer.string(.fallbackVideoTitle, locale: locale)
+        case "Live Photo Capture":
+            return AppLocalizer.string(.fallbackLivePhotoTitle, locale: locale)
+        case "iPhone Photo":
+            return AppLocalizer.string(.fallbackPhotoTitle, locale: locale)
+        default:
+            return title
+        }
+    }
+
+    public func localizedSubtitle(in locale: AppLocale) -> String {
+        if let demoSub = DemoLocalization.localizedMediaSubtitle(id: id, locale: locale) {
+            return demoSub
+        }
+        if locale == .en {
+            return subtitle
+        }
+        // Localize PhotoLibraryScanner generated subtitles dynamically across all 6 languages
+        if isScreenRecording && subtitle.hasPrefix("Screen Recording · ") {
+            return AppLocalizer.format(.subtitleScreenRecording, locale: locale, resolutionLabel)
+        }
+        if isScreenshot && subtitle.hasPrefix("PNG Screenshot · ") {
+            return AppLocalizer.format(.subtitlePNGScreenshot, locale: locale, resolutionLabel)
+        }
+        if isVideo && subtitle.hasSuffix(" · Video") {
+            return AppLocalizer.format(.subtitleVideoResolution, locale: locale, resolutionLabel)
+        }
+        if subtitle.contains("Soft focus") {
+            let sharp = String(format: "%.1f", sharpnessScore)
+            return AppLocalizer.format(.subtitleSoftFocus, locale: locale, sharp)
+        }
+        if isLivePhoto && subtitle.hasPrefix("Live Photo · ") {
+            return AppLocalizer.format(.subtitleLivePhotoResolution, locale: locale, resolutionLabel)
+        }
+        if subtitle.contains("· Sharpness ") {
+            return AppLocalizer.format(.subtitlePhotoResolutionSharpness, locale: locale, resolutionLabel, Int(sharpnessScore.rounded()))
+        }
+        return subtitle
     }
 }
 
@@ -281,6 +340,31 @@ public struct SimilarityCluster: Identifiable, Hashable, Sendable {
         ByteFormatting.string(fromByteCount: reclaimableBytes)
     }
 
+    public func localizedFormattedReclaimable(in locale: AppLocale) -> String {
+        ByteFormatting.string(fromByteCount: reclaimableBytes, locale: locale)
+    }
+
+    public func localizedTitle(in locale: AppLocale) -> String {
+        if title == bestShot.title {
+            return bestShot.localizedTitle(in: locale)
+        }
+        return title
+    }
+
+    public func localizedCapturedWindowDescription(in locale: AppLocale) -> String {
+        let allDates = [bestShot.createdAt] + redundantCopies.map(\.createdAt)
+        let earliest = allDates.min() ?? bestShot.createdAt
+        let latest = allDates.max() ?? bestShot.createdAt
+        let spanSeconds = Int(abs(latest.timeIntervalSince(earliest)).rounded())
+        if spanSeconds <= 60 {
+            return AppLocalizer.format(.clusterWindowSeconds, locale: locale, totalShotsCount, max(1, spanSeconds))
+        } else if spanSeconds < 3600 {
+            return AppLocalizer.format(.clusterWindowMinutes, locale: locale, totalShotsCount, spanSeconds / 60)
+        } else {
+            return AppLocalizer.format(.clusterWindowDuplicates, locale: locale, totalShotsCount)
+        }
+    }
+
     public func similarityPercent(for candidateID: String) -> Int {
         similarityByCandidateID[candidateID] ?? 95
     }
@@ -293,12 +377,7 @@ public enum FileClutterReason: String, Codable, Sendable, Hashable, CaseIterable
     case staleDownload
 
     public var badgeTitle: String {
-        switch self {
-        case .exactDuplicate: return "Exact SHA-256 Duplicate"
-        case .oversizedImage: return "Oversized Image > 4 MB"
-        case .largeArchiveOrMedia: return "Large >= 25 MB"
-        case .staleDownload: return "Stale >= 60 Days"
-        }
+        localizedBadgeTitle(in: .en)
     }
 
     public var symbolName: String {
@@ -312,16 +391,7 @@ public enum FileClutterReason: String, Codable, Sendable, Hashable, CaseIterable
 
     /// Plain-language "Why this is safe" guarantee surfaced on file clutter cards.
     public var safetyReason: String {
-        switch self {
-        case .exactDuplicate:
-            return "Verified byte-identical via full streaming SHA-256 hash; the earliest original file is kept untouched and removals are quarantined for 1-tap restore."
-        case .oversizedImage:
-            return "Opt-in review only — squeeze via ImageIO to HEIC/JPEG while quarantining the uncompressed original locally for 1-tap restore."
-        case .largeArchiveOrMedia:
-            return "Opt-in review only — never auto-selected; moved into ClearMyiPhone's local Recovery Quarantine first for 1-tap restore."
-        case .staleDownload:
-            return "Opt-in review only for downloads untouched >= 60 days; quarantined locally for 1-tap restore before permanent removal."
-        }
+        localizedSafetyReason(in: .en)
     }
 
     public func localizedBadgeTitle(in locale: AppLocale) -> String {
@@ -380,6 +450,10 @@ public struct FileClutterItem: Identifiable, Hashable, Sendable {
         ByteFormatting.string(fromByteCount: byteSize)
     }
 
+    public func localizedFormattedSize(in locale: AppLocale) -> String {
+        ByteFormatting.string(fromByteCount: byteSize, locale: locale)
+    }
+
     public var primaryReason: FileClutterReason {
         if reasons.contains(.exactDuplicate) { return .exactDuplicate }
         if reasons.contains(.oversizedImage) { return .oversizedImage }
@@ -392,18 +466,31 @@ public struct FileClutterItem: Identifiable, Hashable, Sendable {
     }
 }
 
-public enum ThermalLevel: String, Codable, Sendable, Equatable {
+public enum ThermalLevel: String, Codable, Sendable, Equatable, CaseIterable {
     case nominal = "Nominal"
     case fair = "Warm"
     case serious = "Elevated"
     case critical = "Critical"
 
     public var statusDescription: String {
+        localizedStatusDescription(in: .en)
+    }
+
+    public func localizedTitle(in locale: AppLocale) -> String {
         switch self {
-        case .nominal: return "Cool & optimal for on-device photo hashing"
-        case .fair: return "Slightly warm — normal background activity"
-        case .serious: return "High thermal load — pause 4K rendering"
-        case .critical: return "Thermal throttling active — let iPhone cool down"
+        case .nominal: return AppLocalizer.string(.thermalNominalTitle, locale: locale)
+        case .fair: return AppLocalizer.string(.thermalFairTitle, locale: locale)
+        case .serious: return AppLocalizer.string(.thermalSeriousTitle, locale: locale)
+        case .critical: return AppLocalizer.string(.thermalCriticalTitle, locale: locale)
+        }
+    }
+
+    public func localizedStatusDescription(in locale: AppLocale) -> String {
+        switch self {
+        case .nominal: return AppLocalizer.string(.thermalNominalDesc, locale: locale)
+        case .fair: return AppLocalizer.string(.thermalFairDesc, locale: locale)
+        case .serious: return AppLocalizer.string(.thermalSeriousDesc, locale: locale)
+        case .critical: return AppLocalizer.string(.thermalCriticalDesc, locale: locale)
         }
     }
 }

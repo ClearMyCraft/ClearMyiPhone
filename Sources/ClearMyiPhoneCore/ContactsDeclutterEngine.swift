@@ -28,13 +28,17 @@ public struct ContactRecord: Identifiable, Hashable, Codable, Sendable {
     }
 
     public var displayName: String {
+        localizedDisplayName(in: .en)
+    }
+
+    public func localizedDisplayName(in locale: AppLocale) -> String {
         let full = "\(givenName) \(familyName)".trimmingCharacters(in: .whitespacesAndNewlines)
         if !full.isEmpty { return full }
         let org = organizationName.trimmingCharacters(in: .whitespacesAndNewlines)
         if !org.isEmpty { return org }
         if let phone = phoneNumbers.first, !phone.isEmpty { return phone }
         if let email = emailAddresses.first, !email.isEmpty { return email }
-        return "(Unnamed Contact)"
+        return AppLocalizer.string(.contactUnnamedPlaceholder, locale: locale)
     }
 
     public var completenessScore: Int {
@@ -77,33 +81,69 @@ public struct MergedContactPreview: Hashable, Sendable {
     }
 
     public var displayName: String {
+        localizedDisplayName(in: .en)
+    }
+
+    public func localizedDisplayName(in locale: AppLocale) -> String {
         let full = "\(givenName) \(familyName)".trimmingCharacters(in: .whitespacesAndNewlines)
-        return full.isEmpty ? (organizationName.isEmpty ? "Merged Contact" : organizationName) : full
+        if !full.isEmpty { return full }
+        if !organizationName.isEmpty { return organizationName }
+        return AppLocalizer.string(.contactMergedPlaceholder, locale: locale)
+    }
+}
+
+public enum ContactDuplicateMatchKind: String, Codable, Sendable, Hashable, CaseIterable {
+    case sharedPhone
+    case sharedEmail
+    case identicalName
+    case duplicateFields
+
+    public func localizedTitle(in locale: AppLocale) -> String {
+        switch self {
+        case .sharedPhone: return AppLocalizer.string(.contactMatchSharedPhone, locale: locale)
+        case .sharedEmail: return AppLocalizer.string(.contactMatchSharedEmail, locale: locale)
+        case .identicalName: return AppLocalizer.string(.contactMatchIdenticalName, locale: locale)
+        case .duplicateFields: return AppLocalizer.string(.contactMatchDuplicateFields, locale: locale)
+        }
     }
 }
 
 public struct ContactDuplicateCluster: Identifiable, Hashable, Sendable {
     public let id: String
     public let matchReason: String
+    public let matchKind: ContactDuplicateMatchKind
     public let contacts: [ContactRecord]
     public let mergedPreview: MergedContactPreview
 
     public init(
         id: String,
         matchReason: String,
+        matchKind: ContactDuplicateMatchKind = .duplicateFields,
         contacts: [ContactRecord],
         mergedPreview: MergedContactPreview
     ) {
         self.id = id
         self.matchReason = matchReason
+        self.matchKind = matchKind
         self.contacts = contacts
         self.mergedPreview = mergedPreview
     }
+
+    public func localizedMatchReason(in locale: AppLocale) -> String {
+        matchKind.localizedTitle(in: locale)
+    }
 }
 
-public enum IncompleteContactReason: String, Codable, Sendable, Hashable {
+public enum IncompleteContactReason: String, Codable, Sendable, Hashable, CaseIterable {
     case missingName = "Missing Name"
     case missingPhoneAndEmail = "No Phone or Email"
+
+    public func localizedTitle(in locale: AppLocale) -> String {
+        switch self {
+        case .missingName: return AppLocalizer.string(.contactIncompleteMissingName, locale: locale)
+        case .missingPhoneAndEmail: return AppLocalizer.string(.contactIncompleteMissingReachability, locale: locale)
+        }
+    }
 }
 
 public struct IncompleteContactFinding: Identifiable, Hashable, Sendable {
@@ -160,17 +200,21 @@ public struct ContactsBackupItem: Identifiable, Hashable, Sendable {
     }
 }
 
-public enum ContactsBackupError: Error, LocalizedError {
+public enum ContactsBackupError: Error, LocalizedError, Sendable, Equatable {
     case emptyVCardPayload
     case invalidVCardFormat
 
-    public var errorDescription: String? {
+    public func localizedDescription(in locale: AppLocale) -> String {
         switch self {
         case .emptyVCardPayload:
-            return "Refusing to modify contacts without a non-empty .vcf backup snapshot."
+            return AppLocalizer.string(.errorContactsEmptyVCard, locale: locale)
         case .invalidVCardFormat:
-            return "Backup payload did not contain a valid BEGIN:VCARD header."
+            return AppLocalizer.string(.errorContactsInvalidVCard, locale: locale)
         }
+    }
+
+    public var errorDescription: String? {
+        localizedDescription(in: AppLocalizer.currentSavedOrSystemLocale())
     }
 }
 
@@ -337,7 +381,7 @@ public enum ContactsDeclutterEngine {
         var phoneOwner: [String: Int] = [:]
         var emailOwner: [String: Int] = [:]
         var nameOwner: [String: Int] = [:]
-        var reasonByRoot: [Int: String] = [:]
+        var kindByRoot: [Int: ContactDuplicateMatchKind] = [:]
 
         for idx in 0..<n {
             let c = contacts[idx]
@@ -346,7 +390,7 @@ public enum ContactsDeclutterEngine {
                 guard !norm.isEmpty else { continue }
                 if let prev = phoneOwner[norm] {
                     union(prev, idx)
-                    reasonByRoot[find(prev)] = "Shared phone number"
+                    kindByRoot[find(prev)] = .sharedPhone
                 } else {
                     phoneOwner[norm] = idx
                 }
@@ -356,7 +400,9 @@ public enum ContactsDeclutterEngine {
                 guard !norm.isEmpty else { continue }
                 if let prev = emailOwner[norm] {
                     union(prev, idx)
-                    reasonByRoot[find(prev)] = "Shared email address"
+                    if kindByRoot[find(prev)] == nil {
+                        kindByRoot[find(prev)] = .sharedEmail
+                    }
                 } else {
                     emailOwner[norm] = idx
                 }
@@ -365,8 +411,8 @@ public enum ContactsDeclutterEngine {
             if normName.count >= 3 {
                 if let prev = nameOwner[normName] {
                     union(prev, idx)
-                    if reasonByRoot[find(prev)] == nil {
-                        reasonByRoot[find(prev)] = "Identical full name"
+                    if kindByRoot[find(prev)] == nil {
+                        kindByRoot[find(prev)] = .identicalName
                     }
                 } else {
                     nameOwner[normName] = idx
@@ -426,11 +472,12 @@ public enum ContactsDeclutterEngine {
                 mergedEmails: mergedEmails
             )
 
-            let reason = reasonByRoot[root] ?? "Duplicate contact fields"
+            let kind = kindByRoot[root] ?? .duplicateFields
             clusters.append(
                 ContactDuplicateCluster(
                     id: "contact-cluster-\(primary.id)",
-                    matchReason: reason,
+                    matchReason: kind.localizedTitle(in: .en),
+                    matchKind: kind,
                     contacts: ranked,
                     mergedPreview: preview
                 )

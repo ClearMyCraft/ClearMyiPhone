@@ -24,10 +24,10 @@ public final class PhotoLibraryScanner: @unchecked Sendable {
         await PHPhotoLibrary.requestAuthorization(for: .readWrite)
     }
 
-    /// Scans the local Photo Library and emits progress callbacks `(fraction, stageMessage)`.
+    /// Scans the local Photo Library and emits progress callbacks `(fraction, currentIndex, totalCount)`.
     public func scanLocalLibrary(
         maxAssets: Int = 1800,
-        onProgress: @Sendable (Double, String) -> Void
+        onProgress: @Sendable (Double, Int, Int) -> Void
     ) async -> [MediaCandidate] {
         let fetchOptions = PHFetchOptions()
         fetchOptions.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
@@ -44,7 +44,7 @@ public final class PhotoLibraryScanner: @unchecked Sendable {
             let asset = fetchResult.object(at: idx)
             if idx.isMultiple(of: 20) || idx == total - 1 {
                 let frac = Double(idx + 1) / Double(total)
-                onProgress(frac, "Analyzing \(idx + 1) of \(total) items on-device…")
+                onProgress(frac, idx + 1, total)
             }
 
             let resources = PHAssetResource.assetResources(for: asset)

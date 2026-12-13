@@ -215,7 +215,7 @@ public struct TopHeaderBar: View {
 
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 6) {
-                    Text("ClearMyiPhone")
+                    Text(localizer.t(.appBrandName))
                         .font(.system(size: 17, weight: .semibold))
                         .foregroundStyle(.white)
 
@@ -266,6 +266,7 @@ public struct TopHeaderBar: View {
                 .overlay(Capsule().strokeBorder(Color.white.opacity(0.18), lineWidth: 0.8))
             }
             .buttonStyle(.plain)
+            .accessibilityLabel(localizer.t(.protectedVaultSheetTitle))
         }
     }
 }

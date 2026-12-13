@@ -20,6 +20,10 @@ public struct CalendarRecord: Identifiable, Hashable, Codable, Sendable {
         self.isSubscribed = isSubscribed
         self.allowsContentModifications = allowsContentModifications
     }
+
+    public func localizedTitle(in locale: AppLocale) -> String {
+        DemoLocalization.localizedCalendarTitle(id: id, fallback: title, locale: locale)
+    }
 }
 
 public struct CalendarEventRecord: Identifiable, Hashable, Codable, Sendable {
@@ -60,6 +64,14 @@ public struct CalendarEventRecord: Identifiable, Hashable, Codable, Sendable {
         self.startDate = startDate
         self.hasDailyHighFrequencyRecurrence = hasDailyHighFrequencyRecurrence
     }
+
+    public func localizedTitle(in locale: AppLocale) -> String {
+        DemoLocalization.localizedEventTitle(id: id, fallback: title, locale: locale)
+    }
+
+    public func localizedCalendarTitle(in locale: AppLocale) -> String {
+        DemoLocalization.localizedCalendarTitle(id: calendarID, fallback: calendarTitle, locale: locale)
+    }
 }
 
 public enum CalendarSpamReason: String, CaseIterable, Codable, Sendable, Hashable {
@@ -69,11 +81,19 @@ public enum CalendarSpamReason: String, CaseIterable, Codable, Sendable, Hashabl
     case highFrequencyDailySpamAlert
 
     public var badgeTitle: String {
+        localizedBadgeTitle(in: .en)
+    }
+
+    public func localizedBadgeTitle(in locale: AppLocale) -> String {
         switch self {
-        case .scarewareOrPhishingKeyword: return "Scareware / Phishing Text"
-        case .suspiciousLinkDomain: return "Suspicious Link Domain"
-        case .unfamiliarSubscribedCalendar: return "Rogue Subscribed Calendar"
-        case .highFrequencyDailySpamAlert: return "Daily Spam Recurrence"
+        case .scarewareOrPhishingKeyword:
+            return AppLocalizer.string(.calendarReasonScarewareBadge, locale: locale)
+        case .suspiciousLinkDomain:
+            return AppLocalizer.string(.calendarReasonSuspiciousDomainBadge, locale: locale)
+        case .unfamiliarSubscribedCalendar:
+            return AppLocalizer.string(.calendarReasonRogueSubscribedBadge, locale: locale)
+        case .highFrequencyDailySpamAlert:
+            return AppLocalizer.string(.calendarReasonDailySpamBadge, locale: locale)
         }
     }
 }
@@ -83,20 +103,46 @@ public struct CalendarSpamFinding: Identifiable, Hashable, Sendable {
     public let event: CalendarEventRecord
     public let reasons: Set<CalendarSpamReason>
     public let matchedIndicator: String
+    public let matchedKeyword: String?
+    public let matchedHost: String?
 
     public init(
         event: CalendarEventRecord,
         reasons: Set<CalendarSpamReason>,
-        matchedIndicator: String
+        matchedIndicator: String,
+        matchedKeyword: String? = nil,
+        matchedHost: String? = nil
     ) {
         self.id = event.id
         self.event = event
         self.reasons = reasons
         self.matchedIndicator = matchedIndicator
+        self.matchedKeyword = matchedKeyword
+        self.matchedHost = matchedHost
     }
 
     public var canRemoveDirectly: Bool {
         event.allowsCalendarModifications
+    }
+
+    public func localizedMatchedIndicator(in locale: AppLocale) -> String {
+        if let matchedKeyword, !matchedKeyword.isEmpty {
+            return AppLocalizer.format(.calendarMatchedKeywordIndicator, locale: locale, matchedKeyword)
+        }
+        if let matchedHost, !matchedHost.isEmpty {
+            return AppLocalizer.format(.calendarPhishingTLDIndicator, locale: locale, matchedHost)
+        }
+        if reasons.contains(.unfamiliarSubscribedCalendar) {
+            return AppLocalizer.format(
+                .calendarSubscribedIndicator,
+                locale: locale,
+                event.localizedCalendarTitle(in: locale)
+            )
+        }
+        if reasons.contains(.highFrequencyDailySpamAlert) {
+            return AppLocalizer.string(.calendarDailyAlertIndicator, locale: locale)
+        }
+        return matchedIndicator
     }
 }
 
@@ -125,7 +171,7 @@ public struct CalendarSpamReport: Sendable, Equatable {
     }
 }
 
-/// On-device heuristic detector for rogue `.ics` calendar subscriptions, fake virus scareware alerts, and phishing links.
+/// On-device heuristic detector for rogue `.ics` calendar subscriptions, fake security scareware alerts, and phishing links.
 public enum CalendarSpamScanner {
     private static let scarewareKeywords: [String] = [
         "virus",
@@ -188,6 +234,8 @@ public enum CalendarSpamScanner {
 
             var reasons = Set<CalendarSpamReason>()
             var matchedIndicator = ""
+            var hitKeyword: String?
+            var hitHost: String?
 
             let combinedText = [
                 event.title,
@@ -198,22 +246,23 @@ public enum CalendarSpamScanner {
 
             if let hit = scarewareKeywords.first(where: { combinedText.contains($0) }) {
                 reasons.insert(.scarewareOrPhishingKeyword)
-                matchedIndicator = "Matched “\(hit)”"
+                hitKeyword = hit
+                matchedIndicator = AppLocalizer.format(.calendarMatchedKeywordIndicator, locale: .en, hit)
             }
 
             if let sketchyHost = detectSuspiciousDomain(in: combinedText, explicitURL: event.urlString) {
                 reasons.insert(.suspiciousLinkDomain)
+                hitHost = sketchyHost
                 if matchedIndicator.isEmpty {
-                    matchedIndicator = "Phishing TLD (\(sketchyHost))"
+                    matchedIndicator = AppLocalizer.format(.calendarPhishingTLDIndicator, locale: .en, sketchyHost)
                 }
             }
 
             if event.isSubscribedCalendar && suspiciousCalendarIDs.contains(event.calendarID) {
-                // Flag subscribed events if they have daily alerts, links, or suspicious calendar title
                 if !reasons.isEmpty || event.hasDailyHighFrequencyRecurrence || (event.urlString?.isEmpty == false) {
                     reasons.insert(.unfamiliarSubscribedCalendar)
                     if matchedIndicator.isEmpty {
-                        matchedIndicator = "Subscribed: \(event.calendarTitle)"
+                        matchedIndicator = AppLocalizer.format(.calendarSubscribedIndicator, locale: .en, event.calendarTitle)
                     }
                 }
             }
@@ -221,7 +270,7 @@ public enum CalendarSpamScanner {
             if event.hasDailyHighFrequencyRecurrence && (!reasons.isEmpty || event.isSubscribedCalendar || (event.urlString?.isEmpty == false)) {
                 reasons.insert(.highFrequencyDailySpamAlert)
                 if matchedIndicator.isEmpty {
-                    matchedIndicator = "High-frequency daily alert"
+                    matchedIndicator = AppLocalizer.string(.calendarDailyAlertIndicator, locale: .en)
                 }
             }
 
@@ -231,7 +280,9 @@ public enum CalendarSpamScanner {
                     CalendarSpamFinding(
                         event: event,
                         reasons: reasons,
-                        matchedIndicator: matchedIndicator
+                        matchedIndicator: matchedIndicator,
+                        matchedKeyword: hitKeyword,
+                        matchedHost: hitHost
                     )
                 )
             }
@@ -253,7 +304,6 @@ public enum CalendarSpamScanner {
             candidateURLs.append(explicitURL.lowercased())
         }
 
-        // Extract http(s):// tokens from text
         let tokens = combinedLowerText.components(separatedBy: .whitespacesAndNewlines)
         for token in tokens where token.contains("http://") || token.contains("https://") || token.contains("www.") {
             candidateURLs.append(token)

@@ -697,7 +697,8 @@ public enum DemoLibrary {
                 "Exact GPS Coordinates (37.7749° N, 122.4194° W)",
                 "Camera Lens, Serial & Timestamp (19 EXIF tags)",
                 "iPhone Model & MakerApple Notes (6 tags)"
-            ]
+            ],
+            gpsCoordinateSample: "37.7749° N, 122.4194° W"
         )
     }
 

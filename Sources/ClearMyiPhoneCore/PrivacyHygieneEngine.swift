@@ -11,6 +11,7 @@ public struct MetadataInspectionSummary: Sendable, Equatable {
     public let exifTagCount: Int
     public let tiffAndDeviceTagCount: Int
     public let detectedPrivacyTags: [String]
+    public let gpsCoordinateSample: String?
 
     public init(
         pixelWidth: Int,
@@ -18,7 +19,8 @@ public struct MetadataInspectionSummary: Sendable, Equatable {
         hasGPSCoordinates: Bool,
         exifTagCount: Int,
         tiffAndDeviceTagCount: Int,
-        detectedPrivacyTags: [String]
+        detectedPrivacyTags: [String],
+        gpsCoordinateSample: String? = nil
     ) {
         self.pixelWidth = pixelWidth
         self.pixelHeight = pixelHeight
@@ -26,6 +28,7 @@ public struct MetadataInspectionSummary: Sendable, Equatable {
         self.exifTagCount = exifTagCount
         self.tiffAndDeviceTagCount = tiffAndDeviceTagCount
         self.detectedPrivacyTags = detectedPrivacyTags
+        self.gpsCoordinateSample = gpsCoordinateSample
     }
 
     public var totalSensitiveFieldCount: Int {
@@ -34,6 +37,24 @@ public struct MetadataInspectionSummary: Sendable, Equatable {
 
     public var isClean: Bool {
         !hasGPSCoordinates && exifTagCount == 0 && tiffAndDeviceTagCount == 0
+    }
+
+    public func localizedDetectedPrivacyTags(in locale: AppLocale) -> [String] {
+        var tags: [String] = []
+        if hasGPSCoordinates {
+            if let sample = gpsCoordinateSample, !sample.isEmpty {
+                tags.append(AppLocalizer.format(.privacyTagExactGPSWithSample, locale: locale, sample))
+            } else {
+                tags.append(AppLocalizer.string(.privacyTagExactGPS, locale: locale))
+            }
+        }
+        if exifTagCount > 0 {
+            tags.append(AppLocalizer.format(.privacyTagExifSummary, locale: locale, exifTagCount))
+        }
+        if tiffAndDeviceTagCount > 0 {
+            tags.append(AppLocalizer.format(.privacyTagDeviceSummary, locale: locale, tiffAndDeviceTagCount))
+        }
+        return tags
     }
 }
 
@@ -53,19 +74,27 @@ public struct ClipboardSanitizeResult: Sendable, Equatable {
     }
 }
 
-public enum PrivacyScrubError: Error, LocalizedError {
+public enum PrivacyScrubError: Error, LocalizedError, Sendable, Equatable {
     case unreadableImageSource
     case destinationCreationFailed
     case destinationFinalizeFailed
     case unreadablePDFDocument
 
-    public var errorDescription: String? {
+    public func localizedDescription(in locale: AppLocale) -> String {
         switch self {
-        case .unreadableImageSource: return "Could not decode image pixels for metadata scrubbing."
-        case .destinationCreationFailed: return "Could not initialize clean image encoder."
-        case .destinationFinalizeFailed: return "Failed to write metadata-scrubbed image."
-        case .unreadablePDFDocument: return "Could not open PDF document for metadata scrubbing."
+        case .unreadableImageSource:
+            return AppLocalizer.string(.errorScrubImageUnreadable, locale: locale)
+        case .destinationCreationFailed:
+            return AppLocalizer.string(.errorScrubDestinationFailed, locale: locale)
+        case .destinationFinalizeFailed:
+            return AppLocalizer.string(.errorScrubFinalizeFailed, locale: locale)
+        case .unreadablePDFDocument:
+            return AppLocalizer.string(.errorScrubPDFUnreadable, locale: locale)
         }
+    }
+
+    public var errorDescription: String? {
+        localizedDescription(in: AppLocalizer.currentSavedOrSystemLocale())
     }
 }
 
@@ -84,7 +113,7 @@ public enum PrivacyHygieneEngine {
 
     // MARK: - Image EXIF / GPS Inspection & Scrubbing
 
-    public static func inspectImageMetadata(data: Data) -> MetadataInspectionSummary? {
+    public static func inspectImageMetadata(data: Data, locale: AppLocale = .en) -> MetadataInspectionSummary? {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil),
               let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
         else {
@@ -98,11 +127,10 @@ public enum PrivacyHygieneEngine {
         let gpsDict = props[kCGImagePropertyGPSDictionary] as? [CFString: Any]
         let hasGPS = (gpsDict?.isEmpty == false)
         if hasGPS {
-            badges.append("Exact GPS Coordinates")
+            badges.append(AppLocalizer.string(.privacyTagExactGPS, locale: locale))
         }
 
         let exifDict = props[kCGImagePropertyExifDictionary] as? [CFString: Any] ?? [:]
-        // Ignore pure pixel dimension entries when counting sensitive EXIF camera/capture fields
         let benignExifKeys: Set<CFString> = [
             kCGImagePropertyExifPixelXDimension,
             kCGImagePropertyExifPixelYDimension,
@@ -110,7 +138,7 @@ public enum PrivacyHygieneEngine {
         ]
         let sensitiveExifCount = exifDict.keys.filter { !benignExifKeys.contains($0) }.count
         if sensitiveExifCount > 0 {
-            badges.append("Camera Lens, Serial & Timestamp (\(sensitiveExifCount) EXIF tags)")
+            badges.append(AppLocalizer.format(.privacyTagExifSummary, locale: locale, sensitiveExifCount))
         }
 
         let tiffDict = props[kCGImagePropertyTIFFDictionary] as? [CFString: Any] ?? [:]
@@ -120,7 +148,7 @@ public enum PrivacyHygieneEngine {
 
         let deviceCount = sensitiveTiffCount + makerAppleDict.count + iptcDict.count
         if deviceCount > 0 {
-            badges.append("iPhone Model & MakerApple Notes (\(deviceCount) tags)")
+            badges.append(AppLocalizer.format(.privacyTagDeviceSummary, locale: locale, deviceCount))
         }
 
         return MetadataInspectionSummary(
@@ -163,8 +191,6 @@ public enum PrivacyHygieneEngine {
             throw PrivacyScrubError.destinationCreationFailed
         }
 
-        // Render upright into a fresh bitmap context when orientation != 1, or write clean pixel buffer directly
-        // without copying ANY metadata dictionaries from the source container.
         let nullValue: Any = kCFNull!
         var cleanProperties: [CFString: Any] = [
             kCGImageDestinationLossyCompressionQuality: compressionQuality,

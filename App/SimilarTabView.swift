@@ -12,7 +12,7 @@ struct SimilarTabView: View {
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 16) {
                     TopHeaderBar(
-                        subtitle: AppTab.similar.localizedHeaderSubtitle(in: localizer.locale),
+                        subtitle: AppTab.similar.localizedHeaderSubtitle(in: localizer.resolvedLocale),
                         isDemoMode: viewModel.isDemoMode,
                         protectedCount: viewModel.protectedEntries.count,
                         onOpenVault: { viewModel.isVaultSheetPresented = true }
@@ -56,6 +56,7 @@ struct SimilarTabView: View {
     }
 
     private var similarHeroSummary: some View {
+        let loc = localizer.resolvedLocale
         let totalBurstBytes = viewModel.report.reclaimableBytes(for: .similarBursts)
         return GlassBentoCard(cornerRadius: 22, padding: 17, tint: AppTab.similar.primaryAurora) {
             HStack(alignment: .center) {
@@ -70,11 +71,11 @@ struct SimilarTabView: View {
                             .foregroundStyle(AuroraPalette.textSecondary)
                     }
 
-                    Text(ByteFormatting.string(fromByteCount: totalBurstBytes))
+                    Text(ByteFormatting.string(fromByteCount: totalBurstBytes, locale: loc))
                         .font(.system(size: 32, weight: .bold))
                         .foregroundStyle(AppTab.similar.heroMetricGradient)
 
-                    Text("\(viewModel.report.clusters.count) \(localizer.t(.burstGroupsSummary))")
+                    Text(localizer.f(.burstGroupsCountSummary, viewModel.report.clusters.count))
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(.white.opacity(0.84))
                 }
@@ -90,7 +91,7 @@ struct SimilarTabView: View {
                         .overlay(Capsule().strokeBorder(AuroraPalette.keeperEmerald.opacity(0.45), lineWidth: 0.8))
                         .foregroundStyle(AuroraPalette.keeperEmerald)
 
-                    Text("dHash <= 10 bits")
+                    Text(localizer.t(.dHashThresholdBadge))
                         .font(.system(size: 11, weight: .regular))
                         .foregroundStyle(AuroraPalette.textMuted)
                 }
@@ -131,19 +132,20 @@ struct SimilarTabView: View {
     }
 
     private func clusterComparisonCard(_ cluster: SimilarityCluster) -> some View {
-        GlassBentoCard(cornerRadius: 20, padding: 14) {
+        let loc = localizer.resolvedLocale
+        return GlassBentoCard(cornerRadius: 20, padding: 14) {
             VStack(alignment: .leading, spacing: 11) {
                 HStack(alignment: .firstTextBaseline) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(cluster.title)
+                        Text(cluster.localizedTitle(in: loc))
                             .font(.system(size: 15, weight: .semibold))
                             .foregroundStyle(.white)
-                        Text(cluster.capturedWindowDescription)
+                        Text(cluster.localizedCapturedWindowDescription(in: loc))
                             .font(.system(size: 12, weight: .regular))
                             .foregroundStyle(AuroraPalette.textSecondary)
                     }
                     Spacer()
-                    Text("\(localizer.t(.reclaimPrefix)) \(cluster.formattedReclaimable)")
+                    Text(localizer.f(.reclaimAmountLine, cluster.localizedFormattedReclaimable(in: loc)))
                         .font(.system(size: 12, weight: .bold))
                         .padding(.horizontal, 9)
                         .padding(.vertical, 4)
@@ -168,7 +170,8 @@ struct SimilarTabView: View {
     }
 
     private func bestShotCard(_ best: MediaCandidate) -> some View {
-        VStack(alignment: .leading, spacing: 7) {
+        let loc = localizer.resolvedLocale
+        return VStack(alignment: .leading, spacing: 7) {
             ZStack(alignment: .topLeading) {
                 MediaThumbnailView(candidate: best, cornerRadius: 13)
                     .frame(width: 148, height: 116)
@@ -193,11 +196,11 @@ struct SimilarTabView: View {
             }
 
             HStack {
-                Text("Sharp \(Int(best.sharpnessScore))")
+                Text(localizer.f(.sharpnessScoreBadge, Int(best.sharpnessScore)))
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(AuroraPalette.keeperEmerald)
                 Spacer()
-                Text(best.megapixelsString)
+                Text(best.localizedMegapixelsString(in: loc))
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(AuroraPalette.textSecondary)
             }
@@ -206,6 +209,7 @@ struct SimilarTabView: View {
     }
 
     private func redundantCopyCard(_ copy: MediaCandidate, similarityPercent: Int) -> some View {
+        let loc = localizer.resolvedLocale
         let isSelected = viewModel.selectedMediaIDs.contains(copy.id)
         return VStack(alignment: .leading, spacing: 7) {
             ZStack {
@@ -221,7 +225,7 @@ struct SimilarTabView: View {
 
                 VStack {
                     HStack {
-                        Text("\(similarityPercent)%")
+                        Text(localizer.f(.percentValue, similarityPercent))
                             .font(.system(size: 9, weight: .bold))
                             .padding(.horizontal, 6)
                             .padding(.vertical, 3)
@@ -244,7 +248,7 @@ struct SimilarTabView: View {
                     Spacer()
 
                     HStack {
-                        Text(copy.formattedSize)
+                        Text(copy.localizedFormattedSize(in: loc))
                             .font(.system(size: 10, weight: .bold))
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2.5)
@@ -271,7 +275,7 @@ struct SimilarTabView: View {
             .frame(width: 136, height: 116)
 
             HStack {
-                Text("Sharp \(Int(copy.sharpnessScore))")
+                Text(localizer.f(.sharpnessScoreBadge, Int(copy.sharpnessScore)))
                     .font(.system(size: 11, weight: .regular))
                     .foregroundStyle(AuroraPalette.textSecondary)
                 Spacer()
@@ -284,12 +288,14 @@ struct SimilarTabView: View {
     }
 
     private var similarCleanupBar: some View {
-        HStack {
+        let loc = localizer.resolvedLocale
+        let reclaimStr = ByteFormatting.string(fromByteCount: selectedClusterBytes, locale: loc)
+        return HStack {
             VStack(alignment: .leading, spacing: 2) {
-                Text("\(selectedClusterCopiesCount) \(localizer.t(.selectedSuffix))")
+                Text(localizer.f(.selectedCountSummary, selectedClusterCopiesCount))
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(AuroraPalette.textSecondary)
-                Text("\(localizer.t(.reclaimPrefix)) \(ByteFormatting.string(fromByteCount: selectedClusterBytes))")
+                Text(localizer.f(.reclaimAmountLine, reclaimStr))
                     .font(.system(size: 16, weight: .bold))
                     .foregroundStyle(.white)
             }

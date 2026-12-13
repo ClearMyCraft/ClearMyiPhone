@@ -47,7 +47,7 @@ struct ProtectedVaultSheet: View {
                     Text(localizer.t(.syntheticDemoLibraryTitle))
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(.white)
-                    Text("Preview iPhone 16 Pro findings safely with procedural thumbnails and simulated cleanups.")
+                    Text(localizer.t(.syntheticDemoLibraryBody))
                         .font(.system(size: 12))
                         .foregroundStyle(AuroraPalette.textSecondary)
                 }
@@ -66,7 +66,7 @@ struct ProtectedVaultSheet: View {
                     Text(localizer.t(.zeroNetworkTitle))
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(.white)
-                    Text("ClearMyiPhone contains zero analytics SDKs, zero network requests, and zero cloud photo uploads. Perceptual dHash and Laplacian blur scores run strictly in local memory.")
+                    Text(localizer.t(.zeroNetworkBody))
                         .font(.system(size: 12))
                         .foregroundStyle(AuroraPalette.textSecondary)
                 }
@@ -75,14 +75,15 @@ struct ProtectedVaultSheet: View {
     }
 
     private var protectedEntriesSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("\(localizer.t(.protectedExclusionsHeader)) (\(viewModel.protectedEntries.count))")
+        let loc = localizer.resolvedLocale
+        return VStack(alignment: .leading, spacing: 10) {
+            Text(localizer.f(.buttonWithCount, localizer.t(.protectedExclusionsHeader), viewModel.protectedEntries.count))
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(.white)
 
             if viewModel.protectedEntries.isEmpty {
                 GlassBentoCard(cornerRadius: 16, padding: 16) {
-                    Text("Tap the green shield icon on any photo, burst shot, or download to permanently exclude sensitive IDs, receipts, or keepsakes from future scans.")
+                    Text(localizer.t(.protectedExclusionsEmptyBody))
                         .font(.system(size: 12))
                         .foregroundStyle(AuroraPalette.textSecondary)
                 }
@@ -93,7 +94,7 @@ struct ProtectedVaultSheet: View {
                             Image(systemName: entry.kind == .photoAsset ? "photo.badge.checkmark.fill" : "doc.badge.gearshape.fill")
                                 .foregroundStyle(AuroraPalette.keeperEmerald)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(entry.label)
+                                Text(DemoLocalization.localizedMediaTitle(id: entry.id, locale: loc) ?? entry.label)
                                     .font(.system(size: 13, weight: .semibold))
                                     .foregroundStyle(.white)
                                 Text(entry.subtitle)

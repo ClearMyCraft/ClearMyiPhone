@@ -18,6 +18,17 @@ public enum CleanupActionKind: String, Codable, Sendable, CaseIterable {
         case .filesCleanup: return "folder.fill.badge.minus"
         }
     }
+
+    public func localizedTitle(in locale: AppLocale) -> String {
+        switch self {
+        case .photoDeclutter: return AppLocalizer.string(.cleanupKindPhotoDeclutter, locale: locale)
+        case .swipeDeclutter: return AppLocalizer.string(.cleanupKindSwipeDeclutter, locale: locale)
+        case .videoCompression: return AppLocalizer.string(.cleanupKindVideoCompression, locale: locale)
+        case .photoSqueeze: return AppLocalizer.string(.cleanupKindPhotoSqueeze, locale: locale)
+        case .livePhotoStillConversion: return AppLocalizer.string(.cleanupKindLiveToStill, locale: locale)
+        case .filesCleanup: return AppLocalizer.string(.cleanupKindFilesCleanup, locale: locale)
+        }
+    }
 }
 
 public struct QuarantinedFileRecord: Codable, Hashable, Sendable {
@@ -47,21 +58,25 @@ public enum CleanupRecoveryStatus: Codable, Hashable, Sendable {
     case demoSimulated
 
     public func badgeLabel(referenceDate: Date = Date()) -> String {
+        localizedBadgeLabel(in: .en, referenceDate: referenceDate)
+    }
+
+    public func localizedBadgeLabel(in locale: AppLocale, referenceDate: Date = Date()) -> String {
         switch self {
         case .iosRecentlyDeleted(let expiresAt):
             let remainingDays = max(0, Int(ceil(expiresAt.timeIntervalSince(referenceDate) / 86_400.0)))
             if remainingDays > 0 {
-                return "Recoverable in iOS Photos (\(remainingDays)d left)"
+                return AppLocalizer.format(.recoveryBadgeRecentlyDeletedDaysLeft, locale: locale, remainingDays)
             }
-            return "30-day iOS Photos window expired"
+            return AppLocalizer.string(.recoveryBadgeRecentlyDeletedExpired, locale: locale)
         case .quarantinedFiles(let files):
-            return "1-Tap Restorable (\(files.count) quarantined)"
+            return AppLocalizer.format(.recoveryBadgeQuarantinedCount, locale: locale, files.count)
         case .restored:
-            return "Restored to Original Location"
+            return AppLocalizer.string(.recoveryBadgeRestored, locale: locale)
         case .optimizedCopySaved:
-            return "Clean Copy Saved · Original in Recently Deleted (30d)"
+            return AppLocalizer.string(.recoveryBadgeOptimizedCopySaved, locale: locale)
         case .demoSimulated:
-            return "Demo Simulated ·Recoverable in Live Mode (30d)"
+            return AppLocalizer.string(.recoveryBadgeDemoSimulated, locale: locale)
         }
     }
 
@@ -98,6 +113,10 @@ public struct CleanupHistoryEntry: Identifiable, Codable, Hashable, Sendable {
         self.bytesFreed = max(0, bytesFreed)
         self.itemTitles = itemTitles
         self.recoveryStatus = recoveryStatus
+    }
+
+    public func localizedItemTitle(_ rawTitle: String, in locale: AppLocale) -> String {
+        DemoLocalization.localizedHistoryItemTitle(rawTitle, locale: locale)
     }
 }
 
@@ -294,29 +313,39 @@ public final class CleanupHistoryStore: @unchecked Sendable {
     }
 
     /// Formats the cleanup ledger into a clean plain-text `.txt` report for `ShareLink` export.
-    public func exportPlainTextLog(referenceDate: Date = Date()) -> String {
+    public func exportPlainTextLog(referenceDate: Date = Date(), locale: AppLocale = .en) -> String {
         let currentEntries = entries
         let isoFormatter = ISO8601DateFormatter()
         isoFormatter.formatOptions = [.withInternetDateTime]
 
+        let totalBytesStr = ByteFormatting.string(fromByteCount: totalLifetimeBytesFreed, locale: locale)
         var lines: [String] = [
-            "ClearMyiPhone Local Cleanup Audit Log",
-            "Generated: \(isoFormatter.string(from: referenceDate))",
-            "Lifetime Net Reclaimed: \(ByteFormatting.string(fromByteCount: totalLifetimeBytesFreed))",
-            "Total Batches: \(currentEntries.count)",
+            AppLocalizer.string(.logAuditHeaderTitle, locale: locale),
+            AppLocalizer.format(.logAuditGeneratedLine, locale: locale, isoFormatter.string(from: referenceDate)),
+            AppLocalizer.format(.logAuditLifetimeReclaimedLine, locale: locale, totalBytesStr),
+            AppLocalizer.format(.logAuditTotalBatchesLine, locale: locale, currentEntries.count),
             String(repeating: "=", count: 56)
         ]
 
         if currentEntries.isEmpty {
-            lines.append("No cleanup actions recorded yet.")
+            lines.append(AppLocalizer.string(.logAuditNoEntriesLine, locale: locale))
         } else {
             for entry in currentEntries {
                 lines.append("")
-                lines.append("[\(isoFormatter.string(from: entry.timestamp))] \(entry.kind.rawValue)")
-                lines.append("  Items: \(entry.itemCount) · Reclaimed: \(ByteFormatting.string(fromByteCount: entry.bytesFreed))")
-                lines.append("  Recovery: \(entry.recoveryStatus.badgeLabel(referenceDate: referenceDate))")
+                lines.append("[\(isoFormatter.string(from: entry.timestamp))] \(entry.kind.localizedTitle(in: locale))")
+                lines.append(AppLocalizer.format(
+                    .logAuditItemsAndReclaimedLine,
+                    locale: locale,
+                    entry.itemCount,
+                    ByteFormatting.string(fromByteCount: entry.bytesFreed, locale: locale)
+                ))
+                lines.append(AppLocalizer.format(
+                    .logAuditRecoveryLine,
+                    locale: locale,
+                    entry.recoveryStatus.localizedBadgeLabel(in: locale, referenceDate: referenceDate)
+                ))
                 for title in entry.itemTitles {
-                    lines.append("  - \(title)")
+                    lines.append("  - \(entry.localizedItemTitle(title, in: locale))")
                 }
             }
         }
@@ -325,8 +354,8 @@ public final class CleanupHistoryStore: @unchecked Sendable {
         return lines.joined(separator: "\n")
     }
 
-    public func writeExportLogFile(referenceDate: Date = Date()) throws -> URL {
-        let text = exportPlainTextLog(referenceDate: referenceDate)
+    public func writeExportLogFile(referenceDate: Date = Date(), locale: AppLocale = .en) throws -> URL {
+        let text = exportPlainTextLog(referenceDate: referenceDate, locale: locale)
         let url = FileManager.default.temporaryDirectory
             .appendingPathComponent("ClearMyiPhone-Cleanup-Log.txt")
         try Data(text.utf8).write(to: url, options: [.atomic])

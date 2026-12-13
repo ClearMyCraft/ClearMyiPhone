@@ -1,0 +1,9 @@
+"shortcut.check_storage.title" = "检查 iPhone 存储健康";
+"shortcut.check_storage.description" = "100% 在本机读取 iPhone 可用空间、APFS 可清除系统缓存与“系统数据”健康状况。";
+"shortcut.check_storage.short_title" = "存储健康";
+"shortcut.open_swipe.title" = "打开滑动快筛";
+"shortcut.open_swipe.description" = "直接打开 ClearMyiPhone 的左右滑卡快速照片整理视图。";
+"shortcut.open_swipe.short_title" = "滑动快筛";
+"shortcut.find_videos.title" = "查找可压缩的大视频";
+"shortcut.find_videos.description" = "直接打开 ClearMyiPhone 的硬件级 HEVC 视频压缩与实况照片优化器。";
+"shortcut.find_videos.short_title" = "压缩大视频";

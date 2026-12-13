@@ -5,7 +5,7 @@
 #
 #   ./scripts/build_ios.sh
 #   ./scripts/build_ios.sh debug
-#   VERSION=0.2.0 BUILD_NUMBER=2 ./scripts/build_ios.sh
+#   VERSION=0.2.1 BUILD_NUMBER=3 ./scripts/build_ios.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -46,6 +46,11 @@ assemble_bundle() {
     cp build/icons/AppIcon*.png "$app_dir/"
     cp Resources/AppIcon1024.png "$app_dir/AppIcon1024.png"
     cp Resources/LogoMark.png "$app_dir/LogoMark.png"
+    for lproj in Resources/*.lproj; do
+        if [ -d "$lproj" ]; then
+            cp -R "$lproj" "$app_dir/"
+        fi
+    done
 
     /usr/libexec/PlistBuddy -c "Add :DTPlatformName string ${platform_name}" "$app_dir/Info.plist" 2>/dev/null || \
         /usr/libexec/PlistBuddy -c "Set :DTPlatformName ${platform_name}" "$app_dir/Info.plist"

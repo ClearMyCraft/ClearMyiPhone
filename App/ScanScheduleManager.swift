@@ -58,9 +58,10 @@ public final class ScanScheduleManager: @unchecked Sendable {
         let granted = await requestNotificationPermissionIfNeeded()
         guard granted else { return false }
 
+        let activeLocale = AppLocalizer.currentSavedOrSystemLocale()
         let content = UNMutableNotificationContent()
-        content.title = "ClearMyiPhone Storage Checkup"
-        content.body = "Review new burst photos, 4K clips, and Downloads locally on your iPhone. Nothing is removed without your confirmation."
+        content.title = AppLocalizer.string(.scheduledNotificationTitle, locale: activeLocale)
+        content.body = AppLocalizer.string(.scheduledNotificationBody, locale: activeLocale)
         content.sound = .default
 
         var dateComponents = DateComponents()
@@ -96,10 +97,12 @@ public final class ScanScheduleManager: @unchecked Sendable {
         estimatedReclaimableBytes: Int64,
         isDemoMode: Bool = false
     ) async -> LowStorageAlertEvaluation {
+        let activeLocale = AppLocalizer.currentSavedOrSystemLocale()
         let evaluation = ScanScheduleEvaluator.evaluateLowStorage(
             freeBytes: snapshot.availableImportantBytes,
             threshold: threshold,
-            estimatedReclaimableBytes: estimatedReclaimableBytes
+            estimatedReclaimableBytes: estimatedReclaimableBytes,
+            locale: activeLocale
         )
 
         guard evaluation.shouldAlert, !isDemoMode else {

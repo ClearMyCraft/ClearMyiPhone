@@ -3,6 +3,11 @@
 All notable changes to **ClearMyiPhone** are documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## [0.2.1] - 2026-12-13
+
+### Changed
+- **100% Whole-App Live Localization Across All 6 Languages (`en`, `es`, `de`, `fr`, `ja`, `zh-Hans`)** — Eliminated every remaining hardcoded English string across all tabs, sheets (`SwipeDeclutterView`, `MediaOptimizerSheet`, `CleanupHistorySheet`, `ProtectedVaultSheet`), alerts, toast notifications, `AppIntents` shortcuts, and Core domain models (`SystemDataExplainer`, `ScanScheduleConfig`, `CalendarSpamScanner`, `ContactsDeclutterEngine`, `PrivacyHygieneEngine`, `CleanupHistoryStore`, `StorageTrendStore`, `SwipeDeclutterEngine`, and `DemoLibrary`), with live root `.environment(\.locale, ...)` synchronization and 6-locale `.lproj` bundle strings.
+
 ## [0.2.0] - 2026-12-12
 
 ### Added

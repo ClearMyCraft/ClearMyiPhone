@@ -13,7 +13,7 @@ struct DeclutterTabView: View {
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 16) {
                     TopHeaderBar(
-                        subtitle: AppTab.declutter.localizedHeaderSubtitle(in: localizer.locale),
+                        subtitle: AppTab.declutter.localizedHeaderSubtitle(in: localizer.resolvedLocale),
                         isDemoMode: viewModel.isDemoMode,
                         protectedCount: viewModel.protectedEntries.count,
                         onOpenHistory: { viewModel.isHistorySheetPresented = true },
@@ -109,7 +109,8 @@ struct DeclutterTabView: View {
     }
 
     private var heroReclaimCard: some View {
-        GlassBentoCard(cornerRadius: 24, padding: 18, tint: AppTab.declutter.primaryAurora) {
+        let loc = localizer.resolvedLocale
+        return GlassBentoCard(cornerRadius: 24, padding: 18, tint: AppTab.declutter.primaryAurora) {
             HStack(alignment: .center, spacing: 14) {
                 VStack(alignment: .leading, spacing: 6) {
                     HStack(spacing: 6) {
@@ -122,7 +123,7 @@ struct DeclutterTabView: View {
                             .foregroundStyle(AuroraPalette.textSecondary)
                     }
 
-                    Text("\(ByteFormatting.string(fromByteCount: viewModel.totalReclaimableMediaBytes))")
+                    Text(ByteFormatting.string(fromByteCount: viewModel.totalReclaimableMediaBytes, locale: loc))
                         .font(.system(size: 34, weight: .bold))
                         .foregroundStyle(AppTab.declutter.heroMetricGradient)
                         .lineLimit(1)
@@ -132,7 +133,7 @@ struct DeclutterTabView: View {
                         .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(.white.opacity(0.84))
 
-                    Text(viewModel.scanStageText)
+                    Text(viewModel.scanStageState.localizedText(in: loc))
                         .font(.system(size: 11, weight: .regular))
                         .foregroundStyle(AuroraPalette.textMuted)
                         .lineLimit(1)
@@ -164,7 +165,6 @@ struct DeclutterTabView: View {
                     )
                     .frame(width: size * 1.24, height: size * 1.24)
 
-                // Circular progress ring track
                 Circle()
                     .stroke(Color.white.opacity(0.12), lineWidth: 3.5)
                     .frame(width: size, height: size)
@@ -201,7 +201,11 @@ struct DeclutterTabView: View {
                     Image(systemName: viewModel.isScanning ? "rays" : "arrow.trianglehead.2.clockwise")
                         .font(.system(size: 16, weight: .bold))
                         .foregroundStyle(.white)
-                    Text(viewModel.isScanning ? "\(Int(viewModel.scanProgress * 100))%" : localizer.t(.scanOrbLabel))
+                    Text(
+                        viewModel.isScanning
+                            ? localizer.f(.percentValue, Int(viewModel.scanProgress * 100))
+                            : localizer.t(.scanOrbLabel)
+                    )
                         .font(.system(size: 11, weight: .bold))
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
@@ -215,7 +219,10 @@ struct DeclutterTabView: View {
     }
 
     private var quickToolsBentoRow: some View {
-        HStack(spacing: 11) {
+        let loc = localizer.resolvedLocale
+        let estSavings = ByteFormatting.string(fromByteCount: viewModel.estimatedOptimizerTotalSavingsBytes, locale: loc)
+
+        return HStack(spacing: 11) {
             Button {
                 viewModel.isSwipeSheetPresented = true
             } label: {
@@ -226,7 +233,7 @@ struct DeclutterTabView: View {
                                 .font(.system(size: 15, weight: .bold))
                                 .foregroundStyle(AppTab.declutter.secondaryAurora)
                             Spacer()
-                            Text("\(viewModel.swipeEngine.remainingCount) \(localizer.t(.cardsWord))")
+                            Text(localizer.f(.cardsCountBadge, viewModel.swipeEngine.remainingCount))
                                 .font(.system(size: 10, weight: .bold))
                                 .padding(.horizontal, 7)
                                 .padding(.vertical, 2.5)
@@ -256,7 +263,7 @@ struct DeclutterTabView: View {
                                 .font(.system(size: 15, weight: .bold))
                                 .foregroundStyle(Color(red: 0.98, green: 0.62, blue: 0.26))
                             Spacer()
-                            Text("~\(ByteFormatting.string(fromByteCount: viewModel.estimatedOptimizerTotalSavingsBytes))")
+                            Text(localizer.f(.approxValue, estSavings))
                                 .font(.system(size: 10, weight: .bold))
                                 .padding(.horizontal, 7)
                                 .padding(.vertical, 2.5)
@@ -297,6 +304,7 @@ struct DeclutterTabView: View {
     }
 
     private func categoryRowCard(_ category: DeclutterCategory) -> some View {
+        let loc = localizer.resolvedLocale
         let items = viewModel.report.candidates(for: category)
         let totalBytes = viewModel.report.reclaimableBytes(for: category)
         let selectedInCat = viewModel.selectedCount(in: category)
@@ -317,6 +325,7 @@ struct DeclutterTabView: View {
                             )
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel(localizer.t(.selectAllButton))
 
                     Button {
                         if category == .similarBursts {
@@ -336,10 +345,10 @@ struct DeclutterTabView: View {
                             }
 
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(category.localizedTitle(in: localizer.locale))
+                                Text(category.localizedTitle(in: loc))
                                     .font(.system(size: 15, weight: .semibold))
                                     .foregroundStyle(.white)
-                                Text("\(items.count) \(localizer.t(.itemsWord)) · \(selectedInCat) \(localizer.t(.selectedSuffix))")
+                                Text(localizer.f(.categoryItemsSelectedSummary, items.count, selectedInCat))
                                     .font(.system(size: 12, weight: .regular))
                                     .foregroundStyle(AuroraPalette.textSecondary)
                             }
@@ -347,7 +356,7 @@ struct DeclutterTabView: View {
                             Spacer()
 
                             VStack(alignment: .trailing, spacing: 2) {
-                                Text(ByteFormatting.string(fromByteCount: totalBytes))
+                                Text(ByteFormatting.string(fromByteCount: totalBytes, locale: loc))
                                     .font(.system(size: 15, weight: .bold))
                                     .foregroundStyle(.white)
                                 HStack(spacing: 3) {
@@ -379,7 +388,7 @@ struct DeclutterTabView: View {
                                 }
                         }
                         Spacer()
-                        Text(category.localizedSubtitle(in: localizer.locale))
+                        Text(category.localizedSubtitle(in: loc))
                             .font(.system(size: 11, weight: .regular))
                             .foregroundStyle(AuroraPalette.textMuted)
                             .lineLimit(2)
@@ -390,7 +399,7 @@ struct DeclutterTabView: View {
                         Image(systemName: "checkmark.shield.fill")
                             .font(.system(size: 10, weight: .semibold))
                             .foregroundStyle(AuroraPalette.keeperEmerald)
-                        Text("\(localizer.t(.whySafePrefix)) \(category.localizedSafetyReason(in: localizer.locale))")
+                        Text(localizer.f(.whySafeLine, category.localizedSafetyReason(in: loc)))
                             .font(.system(size: 10.5, weight: .regular))
                             .foregroundStyle(AuroraPalette.textSecondary)
                             .lineLimit(1)
@@ -429,12 +438,15 @@ struct DeclutterTabView: View {
     }
 
     private var floatingCleanupDock: some View {
-        HStack(spacing: 12) {
+        let loc = localizer.resolvedLocale
+        let reclaimStr = ByteFormatting.string(fromByteCount: viewModel.selectedMediaBytes, locale: loc)
+
+        return HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("\(viewModel.selectedMediaIDs.count) \(localizer.t(.selectedSuffix))")
+                Text(localizer.f(.selectedCountSummary, viewModel.selectedMediaIDs.count))
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(AuroraPalette.textSecondary)
-                Text("\(localizer.t(.reclaimPrefix)) \(ByteFormatting.string(fromByteCount: viewModel.selectedMediaBytes))")
+                Text(localizer.f(.reclaimAmountLine, reclaimStr))
                     .font(.system(size: 16, weight: .bold))
                     .foregroundStyle(.white)
             }
@@ -483,7 +495,8 @@ struct CategoryDetailSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        NavigationStack {
+        let loc = localizer.resolvedLocale
+        return NavigationStack {
             ZStack {
                 AuroraBackgroundView(tab: .declutter)
 
@@ -498,16 +511,16 @@ struct CategoryDetailSheet: View {
                                         .frame(width: 68, height: 68)
 
                                     VStack(alignment: .leading, spacing: 4) {
-                                        Text(item.title)
+                                        Text(item.localizedTitle(in: loc))
                                             .font(.system(size: 14, weight: .semibold))
                                             .foregroundStyle(.white)
                                             .lineLimit(1)
-                                        Text(item.subtitle)
+                                        Text(item.localizedSubtitle(in: loc))
                                             .font(.system(size: 12))
                                             .foregroundStyle(AuroraPalette.textSecondary)
                                             .lineLimit(1)
                                         HStack(spacing: 8) {
-                                            Text(item.formattedSize)
+                                            Text(item.localizedFormattedSize(in: loc))
                                                 .font(.system(size: 12, weight: .bold))
                                                 .foregroundStyle(.white.opacity(0.92))
                                             if let dur = item.formattedDuration {
@@ -550,7 +563,7 @@ struct CategoryDetailSheet: View {
                     .padding(16)
                 }
             }
-            .navigationTitle(category.localizedTitle(in: localizer.locale))
+            .navigationTitle(category.localizedTitle(in: loc))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {

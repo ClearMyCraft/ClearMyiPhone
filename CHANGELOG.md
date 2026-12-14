@@ -3,6 +3,11 @@
 All notable changes to **ClearMyiPhone** are documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- **TestFlight builds** — `ClearMyiPhone.xcodeproj`, an app icon asset catalog, a privacy manifest (`PrivacyInfo.xcprivacy`) and `scripts/testflight.sh`, which archives the app and uploads it to App Store Connect.
+
 ## [0.2.1] - 2026-12-13
 
 ### Changed

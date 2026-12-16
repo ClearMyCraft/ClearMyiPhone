@@ -3,6 +3,14 @@
 All notable changes to **ClearMyiPhone** are documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- **Accessibility pass (VoiceOver and Reduce Motion)**: selection circles in Declutter, Similar and Files are named after the photo or file and announce their selected state. The Swipe Declutter card offers *Keep* and *Stage for Trash* as VoiceOver actions, because a VoiceOver user can't drag the card. With Reduce Motion on, the card skips its fly-off animation and the Declutter halo stops pulsing.
+
+### Fixed
+- **Shortcuts actions now ship their App Intents metadata.** `build_ios.sh` compiles the app with Swift const values and runs `appintentsmetadataprocessor` (`scripts/extract_appintents_metadata.sh`), the step Xcode normally runs. Without `Metadata.appintents`, the Check Storage Health, Swipe Declutter and Large Videos actions might not appear in Shortcuts, Spotlight or the Action Button. `APPINTENTS=0` turns this off.
+
 ## [0.2.1] - 2026-12-13
 
 ### Changed

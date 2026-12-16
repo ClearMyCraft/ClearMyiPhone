@@ -223,6 +223,8 @@ struct FilesTabView: View {
                 }
                 .buttonStyle(.plain)
                 .padding(.top, 2)
+                .accessibilityLabel(Text(verbatim: item.fileName))
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
 
                 VStack(alignment: .leading, spacing: 5) {
                     HStack {

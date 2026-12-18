@@ -1,0 +1,59 @@
+name: Bug report
+description: Report something in ClearMyiPhone that isn't working as expected.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for reporting a bug! Please search existing issues first to see if it's already tracked.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open the Declutter tab
+        2. Tap Scan
+        3. ...
+    validations:
+      required: true
+  - type: dropdown
+    id: section
+    attributes:
+      label: Tab or feature
+      options:
+        - Declutter
+        - Swipe Deck
+        - Media Optimizer (Video / Photo / Live Photo)
+        - Similar
+        - Files
+        - Shield
+        - Health
+        - Shortcuts / Reminders
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: ClearMyiPhone version
+      placeholder: "e.g. 0.2.1 or Nightly"
+    validations:
+      required: true
+  - type: input
+    id: ios
+    attributes:
+      label: iOS version and iPhone model
+      placeholder: "e.g. iOS 18.3, iPhone 15 Pro"
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Screenshots or details
+      description: Screenshots or crash logs help a lot. Please hide any personal photos or contacts.

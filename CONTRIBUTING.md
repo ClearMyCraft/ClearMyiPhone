@@ -1,35 +1,51 @@
 # Contributing to ClearMyiPhone
 
-Thanks for helping make **ClearMyiPhone** a fast, honest, privacy-first iOS storage cleaner!
+Thanks for helping make **ClearMyiPhone** a fast, honest, privacy-first iOS cleaner! Bug reports, feature ideas, translations, docs, and Swift pull requests are welcome.
 
-## Core Principles
+## Local Setup
 
-1. **100% On-Device & Offline** — Never add analytics SDKs, telemetry pings, remote feature flags, or cloud photo uploads. Every photo and file stays strictly on the user's iPhone.
-2. **Honest iOS Capabilities** — Respect Apple's iOS sandbox. Never add fake "RAM cleaner", "battery calibration", or background cache-clearing claims. Use official `PhotoKit`, security-scoped `Files` bookmarks, and `URLResourceKey` volume APIs.
-3. **Safety First** — Photo and video removals must go through `PHPhotoLibrary.shared().performChanges` (`PHAssetChangeRequest.deleteAssets`) so iOS shows its native confirmation sheet and places items in **Recently Deleted (30-day recovery)**. Best Shots and `ProtectedVaultStore` items must never be pre-selected for deletion.
-4. **Pure Swift 6 & Zero External Build Dependencies** — Keep `ClearMyiPhoneCore` platform-agnostic and covered by `swift test --parallel`, and keep `./scripts/build_ios.sh` dependency-free on macOS with Xcode 26+.
-
-## Local Development Workflow
+Requirements: **Xcode 16.2+** (or Xcode 26, Swift 6+) on macOS. No CocoaPods or third-party packages required.
 
 ```bash
-# 1. Run the Swift 6 core unit test suite on macOS
+git clone https://github.com/ClearMyCraft/ClearMyiPhone.git
+cd ClearMyiPhone
+
+# Run unit tests for ClearMyiPhoneCore
 swift test --parallel
 
-# 2. Build both the iOS Simulator .app and iOS Device .ipa
+# Build both the Simulator .app and Device .ipa
 ./scripts/build_ios.sh
 
-# 3. Install and preview in a booted iOS Simulator with synthetic Demo data
+# Preview in a booted iOS Simulator with synthetic demo data
 xcrun simctl install booted build/ClearMyiPhone-Sim.app
 xcrun simctl launch booted com.clearmycraft.ClearMyiPhone --demo
 ```
 
-## Pull Request Checklist
+## Project Layout
 
-- `swift test --parallel` passes with zero warnings under Swift 6 strict concurrency.
-- `./scripts/build_ios.sh` succeeds for both `iphonesimulator` and `iphoneos` SDKs.
-- New scanning heuristics include deterministic unit tests in `Tests/ClearMyiPhoneCoreTests/`.
-- UI changes preserve the obsidian `#090a14` Aurora-Glass aesthetic and clean geometric SF Pro typography.
+| Path | Purpose |
+| --- | --- |
+| `Sources/ClearMyiPhoneCore` | Platform-agnostic Swift 6 engines (perceptual hashing, burst clustering, contact/calendar rules, EXIF scrubber, diagnostics, localization) |
+| `App/` | iOS 17+ SwiftUI views and Apple framework bridges (Photos, Files, EventKit, Contacts, Shortcuts) |
+| `Tests/ClearMyiPhoneCoreTests` | Deterministic unit tests that run via `swift test` on macOS |
+| `scripts/` | Build and release packaging scripts |
+
+## Safety Rules
+
+Every PR must follow these rules:
+
+1. **100% on-device & offline.** Never add analytics, crash beacons, remote flags, or cloud uploads.
+2. **Stay honest about iOS.** Never add fake "RAM cleaner" or "battery calibration" features. Stick to real Apple APIs.
+3. **Keep removals recoverable.** Photo/video deletions must go through Apple's native confirmation sheet into *Recently Deleted*, Contacts merges must save a `.vcf` backup first, and Best Shots / Protected Vault items must never be pre-selected.
+4. **Keep core logic unit-tested.** Add tests in `Tests/ClearMyiPhoneCoreTests/` for new heuristics, and use `--demo` mode for any committed screenshots.
+
+## Pull Requests
+
+1. Fork the repo and branch from `main`.
+2. Verify `swift test --parallel` and `./scripts/build_ios.sh` pass cleanly under Swift 6 strict concurrency.
+3. Add a line under **Unreleased** in `CHANGELOG.md` for user-facing changes.
+4. Follow our [Code of Conduct](https://github.com/ClearMyCraft/.github/blob/main/CODE_OF_CONDUCT.md).
 
 ## License
 
-By contributing, you agree that your contributions will be licensed under [**GPL-3.0-or-later**](LICENSE).
+ClearMyiPhone is licensed under [**GPL-3.0-or-later**](LICENSE). By submitting a contribution, you agree to license it under the same terms.

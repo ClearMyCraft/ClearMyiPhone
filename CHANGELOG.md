@@ -5,6 +5,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Sem
 
 ## [Unreleased]
 
+### Added
+- **TestFlight & Xcode project** — Added `ClearMyiPhone.xcodeproj`, app icon asset catalog, privacy manifest (`PrivacyInfo.xcprivacy`), and `scripts/testflight.sh` for App Store Connect / TestFlight uploads.
+
 ## [0.2.2] - 2026-12-18
 
 ### Changed

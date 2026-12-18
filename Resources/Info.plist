@@ -93,6 +93,8 @@
     <string>ClearMyiPhone scans your calendars 100% locally on this iPhone to detect rogue subscribed spam calendars and phishing invitations. Calendar data never leaves your device.</string>
     <key>NSContactsUsageDescription</key>
     <string>ClearMyiPhone scans your contacts 100% locally on this iPhone to merge duplicate cards after saving a local .vcf recovery snapshot. Contacts never leave your device.</string>
+    <key>ITSAppUsesNonExemptEncryption</key>
+    <false/>
     <key>LSSupportsOpeningDocumentsInPlace</key>
     <true/>
 </dict>

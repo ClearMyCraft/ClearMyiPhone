@@ -5,6 +5,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Sem
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-18
+
 ### Added
 - **TestFlight & Xcode project** — Added `ClearMyiPhone.xcodeproj`, app icon asset catalog, privacy manifest (`PrivacyInfo.xcprivacy`), and `scripts/testflight.sh` for App Store Connect / TestFlight uploads.
 - **Accessibility pass (VoiceOver & Reduce Motion)** — Named selection buttons in Declutter, Similar, and Files with selected states; added VoiceOver *Keep* / *Stage for Trash* actions on Swipe Declutter cards; disabled pulsing and fly-off animations when Reduce Motion is enabled.

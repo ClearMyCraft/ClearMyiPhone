@@ -23,9 +23,15 @@ xcodebuild archive \
     -archivePath "$ARCHIVE" -derivedDataPath build/DerivedData \
     -allowProvisioningUpdates -quiet
 
-# Stamped into the archive before export, which signs the app again.
-[ -z "${VERSION:-}" ] || /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" "$PLIST"
-[ -z "${BUILD_NUMBER:-}" ] || /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD_NUMBER" "$PLIST"
+# Stamped into both the app Info.plist and the xcarchive Info.plist before export.
+if [ -n "${VERSION:-}" ]; then
+    /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" "$PLIST"
+    /usr/libexec/PlistBuddy -c "Set :ApplicationProperties:CFBundleShortVersionString $VERSION" "$ARCHIVE/Info.plist"
+fi
+if [ -n "${BUILD_NUMBER:-}" ]; then
+    /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD_NUMBER" "$PLIST"
+    /usr/libexec/PlistBuddy -c "Set :ApplicationProperties:CFBundleVersion $BUILD_NUMBER" "$ARCHIVE/Info.plist"
+fi
 
 if [ "${EXPORT_ONLY:-0}" = "1" ]; then
     OPTIONS="build/ExportOptions-local.plist"

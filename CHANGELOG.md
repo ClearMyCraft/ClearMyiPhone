@@ -3,6 +3,14 @@
 All notable changes to **ClearMyiPhone** are documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+## [0.2.2] - 2026-12-18
+
+### Changed
+- Rewrote `README.md` and `CONTRIBUTING.md` for clarity and readability.
+- Added GitHub issue templates, pull request template, release-notes categories, and Dependabot configuration.
+
 ## [0.2.1] - 2026-12-13
 
 ### Changed

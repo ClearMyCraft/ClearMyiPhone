@@ -243,6 +243,8 @@ struct SimilarTabView: View {
                                 .background(Circle().fill(Color.black.opacity(0.45)))
                         }
                         .buttonStyle(.plain)
+                        .accessibilityLabel(Text(verbatim: copy.title))
+                        .accessibilityAddTraits(isSelected ? .isSelected : [])
                     }
 
                     Spacer()

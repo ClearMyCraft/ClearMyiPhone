@@ -3,6 +3,7 @@ import UIKit
 import ClearMyiPhoneCore
 
 struct SwipeDeclutterView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Bindable var viewModel: AppViewModel
     @ObservedObject private var localizer = AppLocalizer.shared
     @Environment(\.dismiss) private var dismiss
@@ -152,6 +153,15 @@ struct SwipeDeclutterView: View {
 
             if let current = viewModel.swipeEngine.currentCard {
                 swipeCardView(current, isTopCard: true)
+                    // VoiceOver can't swipe the card: offer the same two decisions as
+                    // actions (swipe up/down on the card, then double-tap).
+                    .accessibilityElement(children: .combine)
+                    .accessibilityAction(named: Text(localizer.t(.keepPhotoButton))) {
+                        commitAnimatedSwipe(direction: 1) { viewModel.swipeKeepCurrent() }
+                    }
+                    .accessibilityAction(named: Text(localizer.t(.stageTrashButton))) {
+                        commitAnimatedSwipe(direction: -1) { viewModel.swipeStageCurrentForTrash() }
+                    }
                     .offset(x: dragOffset.width, y: dragOffset.height * 0.25)
                     .rotationEffect(.degrees(Double(dragOffset.width / 18.0)))
                     .overlay(alignment: .topLeading) {
@@ -383,6 +393,12 @@ struct SwipeDeclutterView: View {
     }
 
     private func commitAnimatedSwipe(direction: CGFloat, action: @escaping () -> Void) {
+        if reduceMotion {
+            // Reduce Motion: skip the fly-off and apply the decision at once.
+            dragOffset = .zero
+            action()
+            return
+        }
         withAnimation(.easeOut(duration: 0.16)) {
             dragOffset = CGSize(width: direction * 420, height: 18)
         }

@@ -5,6 +5,7 @@ struct DeclutterTabView: View {
     @Bindable var viewModel: AppViewModel
     @ObservedObject private var localizer = AppLocalizer.shared
     @State private var pulseHalo = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ZStack {
@@ -40,6 +41,8 @@ struct DeclutterTabView: View {
             }
         }
         .onAppear {
+            // Reduce Motion: keep the halo still instead of breathing forever.
+            guard !reduceMotion else { return }
             withAnimation(.easeInOut(duration: 2.2).repeatForever(autoreverses: true)) {
                 pulseHalo = true
             }
@@ -545,6 +548,8 @@ struct CategoryDetailSheet: View {
                                                 .foregroundStyle(isSelected ? AppTab.declutter.secondaryAurora : Color.white.opacity(0.35))
                                         }
                                         .buttonStyle(.plain)
+                                        .accessibilityLabel(Text(verbatim: item.title))
+                                        .accessibilityAddTraits(isSelected ? .isSelected : [])
 
                                         Button {
                                             viewModel.protectMedia(item)

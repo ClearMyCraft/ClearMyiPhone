@@ -63,6 +63,26 @@ assemble_bundle() {
     fi
 }
 
+# App Intents: compile the app module whole-module with const values so
+# scripts/extract_appintents_metadata.sh can write Metadata.appintents.
+# APPINTENTS=0 skips it; a toolchain that rejects the flags falls back to a plain build.
+intent_flags() {
+    if [ "${APPINTENTS:-1}" = "1" ]; then
+        echo "-wmo -emit-const-values-path $1 -Xfrontend -const-gather-protocols-file -Xfrontend $PWD/scripts/appintents_const_protocols.json"
+    fi
+}
+
+compile_app() {
+    local consts="$1"; shift
+    # shellcheck disable=SC2046
+    if ! "$@" $(intent_flags "$consts"); then
+        if [ "${APPINTENTS:-1}" != "1" ]; then return 1; fi
+        echo "warning: build with App Intents const values failed; retrying without them" >&2
+        rm -f "$consts"
+        "$@"
+    fi
+}
+
 # 2. Build iOS Simulator .app (build/ClearMyiPhone-Sim.app)
 echo "==> Compiling ClearMyiPhone for iOS Simulator (${SIM_TARGET})..."
 SIM_APP="build/ClearMyiPhone-Sim.app"
@@ -77,6 +97,7 @@ xcrun --sdk iphonesimulator swiftc \
     -emit-library -static -o build/modules-sim/libClearMyiPhoneCore.a \
     "${CORE_SOURCES[@]}"
 
+compile_app build/modules-sim/ClearMyiPhone.swiftconstvalues \
 xcrun --sdk iphonesimulator swiftc \
     -swift-version 6 "${OPT_FLAGS[@]}" \
     -target "$SIM_TARGET" -sdk "$SIM_SDK" \
@@ -89,6 +110,10 @@ xcrun --sdk iphonesimulator swiftc \
     "${APP_SOURCES[@]}"
 
 assemble_bundle "$SIM_APP" "iphonesimulator"
+if [ "${APPINTENTS:-1}" = "1" ]; then
+    scripts/extract_appintents_metadata.sh "$SIM_APP" "$SIM_APP/ClearMyiPhone" "$SIM_TARGET" "$SIM_SDK" "17.0" \
+        build/modules-sim/ClearMyiPhone.swiftconstvalues "${APP_SOURCES[@]}"
+fi
 codesign --force --sign - "$SIM_APP"
 echo "    Built $SIM_APP"
 
@@ -106,6 +131,7 @@ xcrun --sdk iphoneos swiftc \
     -emit-library -static -o build/modules-ios/libClearMyiPhoneCore.a \
     "${CORE_SOURCES[@]}"
 
+compile_app build/modules-ios/ClearMyiPhone.swiftconstvalues \
 xcrun --sdk iphoneos swiftc \
     -swift-version 6 "${OPT_FLAGS[@]}" \
     -target "$IOS_TARGET" -sdk "$IOS_SDK" \
@@ -118,6 +144,10 @@ xcrun --sdk iphoneos swiftc \
     "${APP_SOURCES[@]}"
 
 assemble_bundle "$DEV_APP" "iphoneos"
+if [ "${APPINTENTS:-1}" = "1" ]; then
+    scripts/extract_appintents_metadata.sh "$DEV_APP" "$DEV_APP/ClearMyiPhone" "$IOS_TARGET" "$IOS_SDK" "17.0" \
+        build/modules-ios/ClearMyiPhone.swiftconstvalues "${APP_SOURCES[@]}"
+fi
 
 if [ -n "${SIGN_IDENTITY:-}" ]; then
     codesign --force --timestamp --sign "$SIGN_IDENTITY" "$DEV_APP"

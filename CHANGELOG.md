@@ -7,6 +7,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Sem
 
 ### Added
 - **TestFlight & Xcode project** — Added `ClearMyiPhone.xcodeproj`, app icon asset catalog, privacy manifest (`PrivacyInfo.xcprivacy`), and `scripts/testflight.sh` for App Store Connect / TestFlight uploads.
+- **Accessibility pass (VoiceOver & Reduce Motion)** — Named selection buttons in Declutter, Similar, and Files with selected states; added VoiceOver *Keep* / *Stage for Trash* actions on Swipe Declutter cards; disabled pulsing and fly-off animations when Reduce Motion is enabled.
+
+### Fixed
+- **Shortcuts App Intents metadata** — `scripts/build_ios.sh` now extracts `Metadata.appintents` (`scripts/extract_appintents_metadata.sh`) so Shortcuts, Spotlight, and Action Button actions register reliably in swiftc-built `.ipa`s (`APPINTENTS=0` disables it).
 
 ## [0.2.2] - 2026-12-18
 

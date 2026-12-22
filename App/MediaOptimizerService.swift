@@ -1,4 +1,5 @@
 import AVFoundation
+import CoreLocation
 import Foundation
 import Photos
 import ClearMyiPhoneCore
@@ -34,13 +35,13 @@ public enum MediaOptimizerError: Error, LocalizedError {
 }
 
 /// Executes on-device hardware HEVC video compression (`AVAssetExportSession`), ImageIO oversized photo squeezing,
-/// and Live Photo -> Still image extraction (`PHAssetResourceManager`) while preserving `creationDate` and `location`.
+/// and Live Photo -> Still image extraction (`PHAssetResourceManager`) while keeping the original's date, place, albums and flags.
 public final class MediaOptimizerService: @unchecked Sendable {
     public static let shared = MediaOptimizerService()
     private init() {}
 
     /// Compresses a local video `PHAsset` using hardware HEVC, saves the compressed clip to `PhotoKit`
-    /// preserving `creationDate` and `location`, and returns actual before/after byte metrics.
+    /// with the original's date, place, albums and flags, and returns actual before/after byte metrics.
     public func compressVideo(
         candidate: MediaCandidate,
         preset: VideoCompressionPreset
@@ -110,14 +111,12 @@ public final class MediaOptimizerService: @unchecked Sendable {
             throw MediaOptimizerError.noSavings
         }
 
-        let originalDate = phAsset.creationDate
-        let originalLocation = phAsset.location
+        let details = OriginalAssetDetails(of: phAsset)
         let placeholderBox = SendableStringBox()
 
         try await PHPhotoLibrary.shared().performChanges {
             let creation = PHAssetCreationRequest.forAsset()
-            creation.creationDate = originalDate
-            creation.location = originalLocation
+            details.apply(to: creation)
             creation.addResource(with: .video, fileURL: tempURL, options: nil)
             placeholderBox.value = creation.placeholderForCreatedAsset?.localIdentifier
         }
@@ -132,7 +131,7 @@ public final class MediaOptimizerService: @unchecked Sendable {
     }
 
     /// Extracts the full-resolution crisp still image resource from a Live Photo `PHAsset`, imports it as a standalone
-    /// still photo preserving `creationDate` and `location`, and returns before/after byte metrics.
+    /// still photo with the original's date, place, albums and flags, and returns before/after byte metrics.
     public func extractStillFromLivePhoto(candidate: MediaCandidate) async throws -> MediaOptimizationOutcome {
         let fetched = PHAsset.fetchAssets(withLocalIdentifiers: [candidate.id], options: nil)
         guard let phAsset = fetched.firstObject else {
@@ -173,14 +172,12 @@ public final class MediaOptimizerService: @unchecked Sendable {
         let values = try tempURL.resourceValues(forKeys: [.fileSizeKey])
         let afterBytes = Int64(values.fileSize ?? 0)
 
-        let originalDate = phAsset.creationDate
-        let originalLocation = phAsset.location
+        let details = OriginalAssetDetails(of: phAsset)
         let placeholderBox = SendableStringBox()
 
         try await PHPhotoLibrary.shared().performChanges {
             let creation = PHAssetCreationRequest.forAsset()
-            creation.creationDate = originalDate
-            creation.location = originalLocation
+            details.apply(to: creation)
             creation.addResource(with: .photo, fileURL: tempURL, options: nil)
             placeholderBox.value = creation.placeholderForCreatedAsset?.localIdentifier
         }
@@ -195,7 +192,7 @@ public final class MediaOptimizerService: @unchecked Sendable {
     }
 
     /// Squeezes an oversized > 4 MB photo or screenshot `PHAsset` locally via `ImageIO` (`ImageSqueezer`),
-    /// imports the space-efficient HEIC/JPEG copy preserving `creationDate` and `location`, and returns byte metrics.
+    /// imports the space-efficient HEIC/JPEG copy with the original's date, place, albums and flags, and returns byte metrics.
     public func squeezePhoto(
         candidate: MediaCandidate,
         preset: ImageSqueezePreset
@@ -245,14 +242,12 @@ public final class MediaOptimizerService: @unchecked Sendable {
         defer { try? FileManager.default.removeItem(at: outTempURL) }
         try squeezed.data.write(to: outTempURL, options: [.atomic])
 
-        let originalDate = phAsset.creationDate
-        let originalLocation = phAsset.location
+        let details = OriginalAssetDetails(of: phAsset)
         let placeholderBox = SendableStringBox()
 
         try await PHPhotoLibrary.shared().performChanges {
             let creation = PHAssetCreationRequest.forAsset()
-            creation.creationDate = originalDate
-            creation.location = originalLocation
+            details.apply(to: creation)
             creation.addResource(with: .photo, fileURL: outTempURL, options: nil)
             placeholderBox.value = creation.placeholderForCreatedAsset?.localIdentifier
         }
@@ -297,4 +292,45 @@ private final class SendableStringBox: @unchecked Sendable {
 private final class LegacyExportSessionBox: @unchecked Sendable {
     let session: AVAssetExportSession
     init(session: AVAssetExportSession) { self.session = session }
+}
+
+/// What a smaller copy takes over from its original, so it does not drop out of albums or
+/// surface in the library after it had been hidden.
+private struct OriginalAssetDetails: Sendable {
+    private let creationDate: Date?
+    private let location: CLLocation?
+    private let isFavorite: Bool
+    private let isHidden: Bool
+    private let albumIDs: [String]
+
+    init(of asset: PHAsset) {
+        creationDate = asset.creationDate
+        location = asset.location
+        isFavorite = asset.isFavorite
+        isHidden = asset.isHidden
+
+        let albums = PHAssetCollection.fetchAssetCollectionsContaining(asset, with: .album, options: nil)
+        var ids: [String] = []
+        for index in 0..<albums.count {
+            let album = albums.object(at: index)
+            // Adding to a shared album would send the photo to other people again.
+            guard album.assetCollectionSubtype != .albumCloudShared, album.canPerform(.addContent) else { continue }
+            ids.append(album.localIdentifier)
+        }
+        albumIDs = ids
+    }
+
+    /// Call inside a `performChanges` block.
+    func apply(to creation: PHAssetCreationRequest) {
+        creation.creationDate = creationDate
+        creation.location = location
+        creation.isFavorite = isFavorite
+        creation.isHidden = isHidden
+
+        guard !albumIDs.isEmpty, let placeholder = creation.placeholderForCreatedAsset else { return }
+        let albums = PHAssetCollection.fetchAssetCollections(withLocalIdentifiers: albumIDs, options: nil)
+        for index in 0..<albums.count {
+            PHAssetCollectionChangeRequest(for: albums.object(at: index))?.addAssets([placeholder] as NSArray)
+        }
+    }
 }

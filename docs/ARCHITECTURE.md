@@ -45,8 +45,7 @@ ClearMyiPhone/
 │   ├── CleanupHistorySheet.swift      # Cleanup ledger, 1-tap Quarantine restore & .txt ShareLink export
 │   └── ProtectedVaultSheet.swift      # Exclusions vault & Demo Library toggle
 ├── Tools/
-│   ├── MakeIcon.swift                 # Composites LogoSource.png onto opaque #0b0c18 AppIcon1024.png
-│   └── MakeHeroBanners.swift          # Generates dark & light README hero banners from real screenshots
+│   └── MakeIcon.swift                 # Composites LogoSource.png onto opaque #0b0c18 AppIcon1024.png
 └── scripts/
     ├── build_ios.sh                   # Compiles Simulator .app and ad-hoc signed Device .ipa via swiftc
     └── package.sh                     # Produces versioned .ipa, Simulator .zip, and SHA256SUMS.txt

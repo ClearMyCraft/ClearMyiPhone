@@ -69,6 +69,9 @@ public struct PhotoDeclutterConfiguration: Sendable {
     public var maxBurstHammingDistance: Int
     public var maxExactDuplicateHammingDistance: Int
     public var maxBurstTimeWindowSeconds: TimeInterval
+    /// A similar photo is preselected only when it was taken this close to the kept one. The same scene an hour
+    /// later may show other people.
+    public var maxPreselectedBurstGapSeconds: TimeInterval
     public var blurSharpnessThreshold: Double
     public var minimumLargeVideoBytes: Int64
     /// Screenshots newer than this are listed but not preselected: they are often tickets or codes still in use.
@@ -78,6 +81,7 @@ public struct PhotoDeclutterConfiguration: Sendable {
         maxBurstHammingDistance: Int = 10,
         maxExactDuplicateHammingDistance: Int = 3,
         maxBurstTimeWindowSeconds: TimeInterval = 4 * 3600,
+        maxPreselectedBurstGapSeconds: TimeInterval = 10,
         blurSharpnessThreshold: Double = BlurAnalyzer.defaultSharpnessThreshold,
         minimumLargeVideoBytes: Int64 = 80_000_000,
         minimumPreselectedScreenshotAgeDays: Int = 30
@@ -85,6 +89,7 @@ public struct PhotoDeclutterConfiguration: Sendable {
         self.maxBurstHammingDistance = maxBurstHammingDistance
         self.maxExactDuplicateHammingDistance = maxExactDuplicateHammingDistance
         self.maxBurstTimeWindowSeconds = maxBurstTimeWindowSeconds
+        self.maxPreselectedBurstGapSeconds = maxPreselectedBurstGapSeconds
         self.blurSharpnessThreshold = blurSharpnessThreshold
         self.minimumLargeVideoBytes = minimumLargeVideoBytes
         self.minimumPreselectedScreenshotAgeDays = minimumPreselectedScreenshotAgeDays
@@ -270,9 +275,13 @@ public enum PhotoDeclutterEngine {
         // Clusters can chain (A matches B, B matches C), so only copies that match the kept photo itself are
         // preselected. The rest stay in the group for the user to decide.
         for cluster in clusters {
-            for copy in cluster.redundantCopies
-            where !copy.isFavorite && isDirectMatch(cluster.bestShot, copy, configuration: configuration) {
-                preselected.insert(copy.id)
+            for copy in cluster.redundantCopies {
+                let gap = abs(copy.createdAt.timeIntervalSince(cluster.bestShot.createdAt))
+                if !copy.isFavorite,
+                   gap <= configuration.maxPreselectedBurstGapSeconds,
+                   isDirectMatch(cluster.bestShot, copy, configuration: configuration) {
+                    preselected.insert(copy.id)
+                }
             }
         }
         // Screen recordings are recognised by shape alone, so they are never preselected.

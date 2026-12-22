@@ -23,6 +23,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Sem
 - The scan says when it covered only the newest photos of a larger library.
 
 ### Changed
+- Similar photos are preselected only when they were taken within 10 seconds of the one that is kept. Others are listed for you to decide.
 - Only screenshots older than 30 days are preselected. Screen recordings and favorites never are.
 
 ## [0.3.0] - 2026-12-18

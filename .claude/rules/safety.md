@@ -13,7 +13,7 @@ The family-wide standard is [SAFETY.md](https://github.com/ClearMyCraft/.github/
 
 An item may be selected before the person has looked at it only when losing it would cost nothing.
 
-- Similar photos: only copies that match the kept photo directly. Groups can chain, so "same group" is not enough.
+- Similar photos: only copies that match the kept photo directly and were taken within 10 seconds of it. Groups can chain, so "same group" is not enough.
 - A photo without a readable thumbnail (`hasReliableHash == false`) is never a duplicate of anything.
 - Never preselect favorites, Protected Vault items, screen recordings, screenshots under 30 days old, videos, blurry shots or Live Photos.
 

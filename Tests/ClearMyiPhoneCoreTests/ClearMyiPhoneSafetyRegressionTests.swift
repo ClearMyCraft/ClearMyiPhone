@@ -50,6 +50,19 @@ struct ClearMyiPhoneSafetyRegressionTests {
         #expect(report.recommendedSelectedIDs == ["middle"])
     }
 
+    @Test("A similar photo taken later is listed with the group but not preselected")
+    func laterPhotosOfTheSameSceneAreNotPreselected() throws {
+        let hash: UInt64 = 0xF0F0_F0F0_0F0F_0F0F
+        let photos = [
+            Self.photo("best", hash: hash, createdAt: Self.now, sharpness: 95),
+            Self.photo("burst", hash: hash, createdAt: Self.now + 10, sharpness: 60),
+            Self.photo("later", hash: hash, createdAt: Self.now + 11, sharpness: 50)
+        ]
+        let report = PhotoDeclutterEngine.analyze(candidates: photos, referenceDate: Self.now)
+        #expect(try #require(report.clusters.first).redundantCopies.count == 2)
+        #expect(report.recommendedSelectedIDs == ["burst"])
+    }
+
     @Test("Recent screenshots and screen recordings are listed but not preselected")
     func recentScreenshotsAreNotPreselected() {
         let items = [

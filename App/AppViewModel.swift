@@ -19,6 +19,7 @@ public final class AppViewModel {
         case preparingPhotoKit
         case analyzingProgress(current: Int, total: Int)
         case analyzedTotal(count: Int)
+        case analyzedNewest(count: Int, total: Int)
 
         public func localizedText(in locale: AppLocale) -> String {
             switch self {
@@ -40,6 +41,8 @@ public final class AppViewModel {
                 return AppLocalizer.format(.scanStageAnalyzingProgress, locale: locale, current, total)
             case .analyzedTotal(let count):
                 return AppLocalizer.format(.scanStageAnalyzedTotal, locale: locale, count)
+            case .analyzedNewest(let count, let total):
+                return AppLocalizer.format(.scanStageAnalyzedNewest, locale: locale, count, total)
             }
         }
     }
@@ -92,6 +95,12 @@ public final class AppViewModel {
     public var contactsBackups: [ContactsBackupItem] = []
     public var hasScannedContacts: Bool = false
     private var demoContactRecords: [ContactRecord] = []
+    /// Sample backups go to a temporary folder so they never sit next to real ones, where restoring them would
+    /// add made-up people to the address book.
+    private let demoContactsVault = ContactsBackupVault(
+        directoryURL: FileManager.default.temporaryDirectory
+            .appendingPathComponent("ClearMyiPhone-DemoContactsBackups", isDirectory: true)
+    )
 
     // 5. Privacy EXIF / GPS Scrubber & Clipboard Tracking-URL Sanitizer
     public var lastMetadataSummary: MetadataInspectionSummary?
@@ -104,6 +113,7 @@ public final class AppViewModel {
     public var lowStorageThreshold: LowStorageAlertThreshold = .gb10
     public var cleanupEntries: [CleanupHistoryEntry] = []
     public var lifetimeReclaimedBytes: Int64 = 0
+    public var quarantinedBytes: Int64 = 0
     public var cleanupLogShareURL: URL?
     public var isHistorySheetPresented: Bool = false
     public var trendSnapshots: [StorageTrendSnapshot] = []
@@ -172,6 +182,7 @@ public final class AppViewModel {
         self.lowStorageThreshold = ScanScheduleManager.shared.savedLowStorageThreshold()
         self.cleanupEntries = historyStore.entries
         self.lifetimeReclaimedBytes = historyStore.totalLifetimeBytesFreed
+        self.quarantinedBytes = historyStore.quarantinedBytes
         self.trendSnapshots = trendStore.snapshots
         self.trendComparison = trendStore.latestComparison
 
@@ -391,6 +402,14 @@ public final class AppViewModel {
 
     public func disableDemoMode() {
         isDemoMode = false
+        historyStore.endDemo()
+        trendStore.endDemo()
+        syncCleanupHistoryState()
+        trendSnapshots = trendStore.snapshots
+        trendComparison = trendStore.latestComparison
+        completedOptimizations = []
+        demoContactRecords = []
+        contactsBackups = ContactsDeclutterService.shared.backupVault.listBackups()
         rawCandidates = []
         fileItems = []
         selectedMediaIDs = []
@@ -446,7 +465,7 @@ public final class AppViewModel {
         demoContactRecords = DemoLibrary.contactRecords()
         contactsReport = ContactsDeclutterEngine.analyze(contacts: demoContactRecords)
         hasScannedContacts = true
-        contactsBackups = ContactsDeclutterService.shared.backupVault.listBackups()
+        contactsBackups = demoContactsVault.listBackups()
 
         lastMetadataSummary = DemoLibrary.sampleMetadataSummary()
         lastClipboardSanitizeResult = PrivacyHygieneEngine.sanitizeTrackingURLs(
@@ -529,7 +548,12 @@ public final class AppViewModel {
         hasCompletedInitialScan = true
         isScanning = false
         scanProgress = 1.0
-        setScanStage(.analyzedTotal(count: scanned.count))
+        let libraryCount = PhotoLibraryScanner.shared.libraryAssetCount()
+        if libraryCount > scanned.count {
+            setScanStage(.analyzedNewest(count: scanned.count, total: libraryCount))
+        } else {
+            setScanStage(.analyzedTotal(count: scanned.count))
+        }
     }
 
     private func recomputeReport(resetSelection: Bool) {
@@ -570,7 +594,9 @@ public final class AppViewModel {
 
     public func updateLowStorageThreshold(_ threshold: LowStorageAlertThreshold) {
         lowStorageThreshold = threshold
-        ScanScheduleManager.shared.saveLowStorageThreshold(threshold)
+        if !isDemoMode {
+            ScanScheduleManager.shared.saveLowStorageThreshold(threshold)
+        }
         let loc = activeLocale
         if threshold != .off {
             Task {
@@ -592,7 +618,7 @@ public final class AppViewModel {
     }
 
     public func restoreQuarantinedHistoryEntry(_ entry: CleanupHistoryEntry) {
-        let count = historyStore.restoreQuarantinedEntry(id: entry.id)
+        let count = withPickedFolderAccess { historyStore.restoreQuarantinedEntry(id: entry.id) }
         syncCleanupHistoryState()
         let loc = activeLocale
         if isDemoMode {
@@ -604,12 +630,28 @@ public final class AppViewModel {
             restoreBookmarkedFoldersAndScan()
             storageSnapshot = StorageHealthMonitor.currentSnapshot()
             showToast(AppLocalizer.format(.toastRestoredQuarantined, locale: loc, count))
+        } else {
+            showToast(AppLocalizer.string(.toastRestoreFailed, locale: loc))
         }
+    }
+
+    /// Permanently deletes quarantined files. The view asks for confirmation first.
+    public func emptyQuarantine() {
+        let freed = historyStore.emptyQuarantine()
+        syncCleanupHistoryState()
+        storageSnapshot = StorageHealthMonitor.currentSnapshot()
+        let loc = activeLocale
+        showToast(AppLocalizer.format(
+            .toastQuarantineEmptied,
+            locale: loc,
+            ByteFormatting.string(fromByteCount: freed, locale: loc)
+        ))
     }
 
     private func syncCleanupHistoryState() {
         cleanupEntries = historyStore.entries
         lifetimeReclaimedBytes = historyStore.totalLifetimeBytesFreed
+        quarantinedBytes = isDemoMode ? 0 : historyStore.quarantinedBytes
         cleanupLogShareURL = try? historyStore.writeExportLogFile(locale: activeLocale)
     }
 
@@ -731,32 +773,46 @@ public final class AppViewModel {
                 preset: selectedCompressionPreset
             )
             completedOptimizations.insert(outcome, at: 0)
-            if stageOriginalsForTrashAfterOptimize {
-                try? await PhotoLibraryScanner.shared.moveAssetsToRecentlyDeleted(localIdentifiers: [video.id])
-                rawCandidates.removeAll { $0.id == video.id }
-                recomputeReport(resetSelection: false)
-            }
+            let removedOriginal = await trashOptimizedOriginals([video.id])
             _ = historyStore.record(
                 kind: .videoCompression,
                 itemCount: 1,
-                bytesFreed: outcome.savedBytes,
+                bytesFreed: removedOriginal ? outcome.savedBytes : 0,
                 itemTitles: ["\(video.title) (\(ByteFormatting.string(fromByteCount: outcome.beforeBytes)) → \(ByteFormatting.string(fromByteCount: outcome.afterBytes)))"],
                 recoveryStatus: .optimizedCopySaved
             )
             syncCleanupHistoryState()
             storageSnapshot = StorageHealthMonitor.currentSnapshot()
             let endLoc = activeLocale
-            showToast(AppLocalizer.format(
-                .toastHevcSaved,
-                locale: endLoc,
-                ByteFormatting.string(fromByteCount: outcome.savedBytes, locale: endLoc),
-                outcome.savingsPercent
-            ))
+            showToast(removedOriginal
+                ? AppLocalizer.format(
+                    .toastHevcSaved,
+                    locale: endLoc,
+                    ByteFormatting.string(fromByteCount: outcome.savedBytes, locale: endLoc),
+                    outcome.savingsPercent
+                )
+                : AppLocalizer.string(.toastOriginalsKept, locale: endLoc))
         } catch {
             showToast(error.localizedDescription)
         }
         isOptimizingMedia = false
         optimizerProgressText = ""
+    }
+
+    /// Moves originals to Recently Deleted when the user asked for that. Returns `false` when the originals stay,
+    /// either because the option is off or because the user declined the system prompt.
+    private func trashOptimizedOriginals(_ ids: [String]) async -> Bool {
+        guard stageOriginalsForTrashAfterOptimize, !ids.isEmpty else { return false }
+        do {
+            try await PhotoLibraryScanner.shared.moveAssetsToRecentlyDeleted(localIdentifiers: ids)
+        } catch {
+            return false
+        }
+        let removed = Set(ids)
+        rawCandidates.removeAll { removed.contains($0.id) }
+        selectedMediaIDs.subtract(removed)
+        recomputeReport(resetSelection: false)
+        return true
     }
 
     public func batchConvertLivePhotosToStills(_ livePhotos: [MediaCandidate]) async {
@@ -814,17 +870,12 @@ public final class AppViewModel {
                 totalSaved += outcome.savedBytes
             }
         }
-        if stageOriginalsForTrashAfterOptimize && !convertedIDs.isEmpty {
-            try? await PhotoLibraryScanner.shared.moveAssetsToRecentlyDeleted(localIdentifiers: convertedIDs)
-            let idSet = Set(convertedIDs)
-            rawCandidates.removeAll { idSet.contains($0.id) }
-            recomputeReport(resetSelection: false)
-        }
+        let removedOriginals = await trashOptimizedOriginals(convertedIDs)
         if !convertedIDs.isEmpty {
             _ = historyStore.record(
                 kind: .livePhotoStillConversion,
                 itemCount: convertedIDs.count,
-                bytesFreed: totalSaved,
+                bytesFreed: removedOriginals ? totalSaved : 0,
                 itemTitles: convertedTitles,
                 recoveryStatus: .optimizedCopySaved
             )
@@ -834,12 +885,14 @@ public final class AppViewModel {
         isOptimizingMedia = false
         optimizerProgressText = ""
         let endLoc = activeLocale
-        showToast(AppLocalizer.format(
-            .toastExtractedStills,
-            locale: endLoc,
-            convertedIDs.count,
-            ByteFormatting.string(fromByteCount: totalSaved, locale: endLoc)
-        ))
+        showToast(removedOriginals || convertedIDs.isEmpty
+            ? AppLocalizer.format(
+                .toastExtractedStills,
+                locale: endLoc,
+                convertedIDs.count,
+                ByteFormatting.string(fromByteCount: totalSaved, locale: endLoc)
+            )
+            : AppLocalizer.string(.toastOriginalsKept, locale: endLoc))
     }
 
     public func squeezePhotoCandidate(_ photo: MediaCandidate) async {
@@ -908,31 +961,26 @@ public final class AppViewModel {
             }
         }
 
-        if stageOriginalsForTrashAfterOptimize && !squeezedIDs.isEmpty {
-            try? await PhotoLibraryScanner.shared.moveAssetsToRecentlyDeleted(localIdentifiers: squeezedIDs)
-            let idSet = Set(squeezedIDs)
-            rawCandidates.removeAll { idSet.contains($0.id) }
-            selectedMediaIDs.subtract(idSet)
-            recomputeReport(resetSelection: false)
-        }
-
+        let removedOriginals = await trashOptimizedOriginals(squeezedIDs)
         let endLoc = activeLocale
         if !squeezedIDs.isEmpty {
             _ = historyStore.record(
                 kind: .photoSqueeze,
                 itemCount: squeezedIDs.count,
-                bytesFreed: totalSaved,
+                bytesFreed: removedOriginals ? totalSaved : 0,
                 itemTitles: squeezedTitles,
                 recoveryStatus: .optimizedCopySaved
             )
             syncCleanupHistoryState()
             storageSnapshot = StorageHealthMonitor.currentSnapshot()
-            showToast(AppLocalizer.format(
-                .toastPhotoSqueezed,
-                locale: endLoc,
-                squeezedIDs.count,
-                ByteFormatting.string(fromByteCount: totalSaved, locale: endLoc)
-            ))
+            showToast(removedOriginals
+                ? AppLocalizer.format(
+                    .toastPhotoSqueezed,
+                    locale: endLoc,
+                    squeezedIDs.count,
+                    ByteFormatting.string(fromByteCount: totalSaved, locale: endLoc)
+                )
+                : AppLocalizer.string(.toastOriginalsKept, locale: endLoc))
         } else {
             showToast(AppLocalizer.string(.toastPhotosAlreadyCompact, locale: endLoc))
         }
@@ -979,11 +1027,14 @@ public final class AppViewModel {
         defer { if hasScope { url.stopAccessingSecurityScopedResource() } }
 
         do {
-            let (result, outputURL, _) = try ImageSqueezer.squeezeImageFile(
-                at: url,
-                preset: selectedPhotoSqueezePreset,
-                historyStore: stageOriginalsForTrashAfterOptimize ? historyStore : nil
-            )
+            let quarantinesOriginal = stageOriginalsForTrashAfterOptimize
+            let (result, outputURL, _) = try withPickedFolderAccess {
+                try ImageSqueezer.squeezeImageFile(
+                    at: url,
+                    preset: selectedPhotoSqueezePreset,
+                    historyStore: quarantinesOriginal ? historyStore : nil
+                )
+            }
             let outcome = MediaOptimizationOutcome(
                 id: matchedFileItemID ?? outputURL.path,
                 title: outputURL.lastPathComponent,
@@ -991,15 +1042,15 @@ public final class AppViewModel {
                 afterBytes: result.afterBytes
             )
             completedOptimizations.insert(outcome, at: 0)
-            if let matchedFileItemID {
+            if let matchedFileItemID, quarantinesOriginal {
                 fileItems.removeAll { $0.id == matchedFileItemID }
                 selectedFileIDs.remove(matchedFileItemID)
             }
-            if !stageOriginalsForTrashAfterOptimize {
+            if !quarantinesOriginal {
                 _ = historyStore.record(
                     kind: .photoSqueeze,
                     itemCount: 1,
-                    bytesFreed: result.savedBytes,
+                    bytesFreed: 0,
                     itemTitles: ["\(url.lastPathComponent) → \(outputURL.lastPathComponent)"],
                     recoveryStatus: .optimizedCopySaved
                 )
@@ -1008,13 +1059,15 @@ public final class AppViewModel {
             restoreBookmarkedFoldersAndScan()
             storageSnapshot = StorageHealthMonitor.currentSnapshot()
             let loc = activeLocale
-            showToast(AppLocalizer.format(
-                .toastFileSqueezed,
-                locale: loc,
-                url.lastPathComponent,
-                ByteFormatting.string(fromByteCount: result.savedBytes, locale: loc),
-                result.savingsPercent
-            ))
+            showToast(quarantinesOriginal
+                ? AppLocalizer.format(
+                    .toastFileSqueezed,
+                    locale: loc,
+                    url.lastPathComponent,
+                    ByteFormatting.string(fromByteCount: result.savedBytes, locale: loc),
+                    result.savingsPercent
+                )
+                : AppLocalizer.string(.toastOriginalsKept, locale: loc))
         } catch {
             showToast(error.localizedDescription)
         }
@@ -1103,11 +1156,11 @@ public final class AppViewModel {
 
         if isDemoMode {
             let vcardData = ContactsDeclutterEngine.serializeVCardSnapshot(contacts: demoContactRecords)
-            if let snap = try? ContactsDeclutterService.shared.backupVault.saveSnapshot(
+            if let snap = try? demoContactsVault.saveSnapshot(
                 vcardData: vcardData,
                 contactCount: demoContactRecords.count
             ) {
-                contactsBackups = ContactsDeclutterService.shared.backupVault.listBackups()
+                contactsBackups = demoContactsVault.listBackups()
                 let redundantIDs = Set(clusters.flatMap { $0.mergedPreview.redundantContactIDs })
                 demoContactRecords.removeAll { redundantIDs.contains($0.id) }
                 contactsReport = ContactsDeclutterEngine.analyze(contacts: demoContactRecords)
@@ -1128,17 +1181,17 @@ public final class AppViewModel {
     }
 
     public func backupAndRemoveIncompleteContacts() {
-        let ids = contactsReport.incompleteContacts.map(\.id)
+        let ids = contactsReport.removableEmptyShells.map(\.id)
         guard !ids.isEmpty else { return }
         let loc = activeLocale
 
         if isDemoMode {
             let vcardData = ContactsDeclutterEngine.serializeVCardSnapshot(contacts: demoContactRecords)
-            if (try? ContactsDeclutterService.shared.backupVault.saveSnapshot(
+            if (try? demoContactsVault.saveSnapshot(
                 vcardData: vcardData,
                 contactCount: demoContactRecords.count
             )) != nil {
-                contactsBackups = ContactsDeclutterService.shared.backupVault.listBackups()
+                contactsBackups = demoContactsVault.listBackups()
                 let idSet = Set(ids)
                 demoContactRecords.removeAll { idSet.contains($0.id) }
                 contactsReport = ContactsDeclutterEngine.analyze(contacts: demoContactRecords)
@@ -1367,20 +1420,13 @@ public final class AppViewModel {
             return
         }
 
-        var activeScopes: [URL] = []
-        for item in targetItems where item.url.startAccessingSecurityScopedResource() {
-            activeScopes.append(item.url)
-        }
-        defer {
-            for url in activeScopes {
-                url.stopAccessingSecurityScopedResource()
+        if let entry = withPickedFolderAccess({ historyStore.quarantineAndRecordFiles(targetItems) }) {
+            var movedPaths = Set<String>()
+            if case .quarantinedFiles(let files) = entry.recoveryStatus {
+                movedPaths = Set(files.map(\.originalPath))
             }
-        }
-
-        if let entry = historyStore.quarantineAndRecordFiles(targetItems) {
-            let removedPaths = Set(targetItems.map(\.id))
-            fileItems.removeAll { removedPaths.contains($0.id) }
-            selectedFileIDs.subtract(removedPaths)
+            fileItems.removeAll { movedPaths.contains($0.url.path) }
+            selectedFileIDs.formIntersection(fileItems.map(\.id))
             syncCleanupHistoryState()
             storageSnapshot = StorageHealthMonitor.currentSnapshot()
             showToast(AppLocalizer.format(
@@ -1389,6 +1435,8 @@ public final class AppViewModel {
                 entry.itemCount,
                 ByteFormatting.string(fromByteCount: entry.bytesFreed, locale: loc)
             ))
+        } else {
+            showToast(AppLocalizer.string(.toastFilesQuarantineFailed, locale: loc))
         }
     }
 
@@ -1396,7 +1444,7 @@ public final class AppViewModel {
 
     public func handlePickedFolder(_ folderURL: URL) {
         if isDemoMode {
-            isDemoMode = false
+            disableDemoMode()
         }
         let hasScope = folderURL.startAccessingSecurityScopedResource()
         defer { if hasScope { folderURL.stopAccessingSecurityScopedResource() } }
@@ -1418,20 +1466,26 @@ public final class AppViewModel {
     }
 
     private func restoreBookmarkedFoldersAndScan() {
-        guard let bookmarks = UserDefaults.standard.array(forKey: bookmarkDefaultsKey) as? [Data],
-              !bookmarks.isEmpty
-        else { return }
-
-        var urls: [URL] = []
-        for data in bookmarks {
-            var stale = false
-            if let url = try? URL(resolvingBookmarkData: data, options: [], relativeTo: nil, bookmarkDataIsStale: &stale) {
-                urls.append(url)
-            }
-        }
+        let urls = bookmarkedFolders()
         if !urls.isEmpty {
             scanFolders(urls)
         }
+    }
+
+    private func bookmarkedFolders() -> [URL] {
+        let bookmarks = (UserDefaults.standard.array(forKey: bookmarkDefaultsKey) as? [Data]) ?? []
+        return bookmarks.compactMap { data in
+            var stale = false
+            return try? URL(resolvingBookmarkData: data, options: [], relativeTo: nil, bookmarkDataIsStale: &stale)
+        }
+    }
+
+    /// Runs `work` with access to every folder the user has picked. iOS grants access to the folder, not to the
+    /// files inside it, so moving or restoring a single file needs its folder opened first.
+    private func withPickedFolderAccess<T>(_ work: () throws -> T) rethrows -> T {
+        let opened = bookmarkedFolders().filter { $0.startAccessingSecurityScopedResource() }
+        defer { opened.forEach { $0.stopAccessingSecurityScopedResource() } }
+        return try work()
     }
 
     private func scanFolders(_ urls: [URL]) {

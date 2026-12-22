@@ -11,6 +11,24 @@ struct ShieldTabView: View {
     @State private var selectedPhotoPickerItem: PhotosPickerItem?
     @State private var isPDFImporterPresented = false
     @State private var isSafariGuideExpanded = false
+    @State private var pendingAction: PendingShieldAction?
+
+    /// Actions that change the calendar or the address book. Each one waits for an explicit yes.
+    enum PendingShieldAction: Identifiable {
+        case purgeSpam(count: Int)
+        case mergeContacts(count: Int)
+        case removeShells(count: Int)
+        case restoreContacts(ContactsBackupItem)
+
+        var id: String {
+            switch self {
+            case .purgeSpam: return "purgeSpam"
+            case .mergeContacts: return "mergeContacts"
+            case .removeShells: return "removeShells"
+            case .restoreContacts: return "restoreContacts"
+            }
+        }
+    }
 
     enum ShieldSection: String, CaseIterable, Identifiable {
         case all
@@ -81,6 +99,51 @@ struct ShieldTabView: View {
                 viewModel.scrubPickedPDFFile(first)
             }
         }
+        .alert(item: $pendingAction) { action in
+            confirmationAlert(for: action)
+        }
+    }
+
+    private func confirmationAlert(for action: PendingShieldAction) -> Alert {
+        let title: String
+        let message: String
+        let confirmLabel: String
+        let perform: () -> Void
+        var isDestructive = true
+
+        switch action {
+        case .purgeSpam(let count):
+            title = localizer.f(.confirmPurgeSpamTitle, count)
+            message = localizer.t(.confirmPurgeSpamBody)
+            confirmLabel = localizer.t(.purgeSpamEventsButton)
+            perform = { viewModel.purgeRemovableSpamEvents() }
+        case .mergeContacts(let count):
+            title = localizer.f(.confirmMergeContactsTitle, count)
+            message = localizer.t(.confirmMergeContactsBody)
+            confirmLabel = localizer.t(.backupAndMergeButton)
+            perform = { viewModel.backupAndMergeAllDuplicateContacts() }
+        case .removeShells(let count):
+            title = localizer.f(.confirmRemoveShellsTitle, count)
+            message = localizer.t(.confirmRemoveShellsBody)
+            confirmLabel = localizer.t(.cleanEmptyShellsButton)
+            perform = { viewModel.backupAndRemoveIncompleteContacts() }
+        case .restoreContacts(let backup):
+            title = localizer.t(.confirmRestoreContactsTitle)
+            message = localizer.t(.confirmRestoreContactsBody)
+            confirmLabel = localizer.t(.restoreButton)
+            perform = { viewModel.restoreContactsBackup(backup) }
+            isDestructive = false
+        }
+
+        let confirmText = Text(confirmLabel)
+        return Alert(
+            title: Text(title),
+            message: Text(message),
+            primaryButton: isDestructive
+                ? .destructive(confirmText, action: perform)
+                : .default(confirmText, action: perform),
+            secondaryButton: .cancel(Text(localizer.t(.cancelButton)))
+        )
     }
 
     private var shieldOverviewHero: some View {
@@ -234,7 +297,7 @@ struct ShieldTabView: View {
                     HStack(spacing: 10) {
                         if !report.removableEvents.isEmpty {
                             Button {
-                                viewModel.purgeRemovableSpamEvents()
+                                pendingAction = .purgeSpam(count: report.removableEvents.count)
                             } label: {
                                 HStack(spacing: 5) {
                                     Image(systemName: "trash.fill")
@@ -393,7 +456,7 @@ struct ShieldTabView: View {
                     HStack(spacing: 9) {
                         if !report.duplicateClusters.isEmpty {
                             Button {
-                                viewModel.backupAndMergeAllDuplicateContacts()
+                                pendingAction = .mergeContacts(count: report.duplicateClusters.count)
                             } label: {
                                 HStack(spacing: 5) {
                                     Image(systemName: "arrow.triangle.merge")
@@ -408,11 +471,11 @@ struct ShieldTabView: View {
                             .buttonStyle(.plain)
                         }
 
-                        if !report.incompleteContacts.isEmpty {
+                        if !report.removableEmptyShells.isEmpty {
                             Button {
-                                viewModel.backupAndRemoveIncompleteContacts()
+                                pendingAction = .removeShells(count: report.removableEmptyShells.count)
                             } label: {
-                                Text(localizer.f(.buttonWithCount, localizer.t(.cleanEmptyShellsButton), report.incompleteContacts.count))
+                                Text(localizer.f(.buttonWithCount, localizer.t(.cleanEmptyShellsButton), report.removableEmptyShells.count))
                                     .font(.system(size: 12, weight: .semibold))
                                     .padding(.horizontal, 12)
                                     .padding(.vertical, 9)
@@ -451,7 +514,7 @@ struct ShieldTabView: View {
                                 .foregroundStyle(.white)
                         }
                         Button {
-                            viewModel.restoreContactsBackup(latestBackup)
+                            pendingAction = .restoreContacts(latestBackup)
                         } label: {
                             Text(localizer.t(.restoreButton))
                                 .font(.system(size: 11, weight: .semibold))

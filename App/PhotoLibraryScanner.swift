@@ -9,6 +9,9 @@ import ClearMyiPhoneCore
 public final class PhotoLibraryScanner: @unchecked Sendable {
     public static let shared = PhotoLibraryScanner()
 
+    /// Upper bound per scan, newest first. The UI says so whenever the library is larger.
+    public static let maxAssetsPerScan = 1800
+
     private let imageManager = PHCachingImageManager()
     private let thumbnailCache = NSCache<NSString, UIImage>()
 
@@ -20,13 +23,17 @@ public final class PhotoLibraryScanner: @unchecked Sendable {
         PHPhotoLibrary.authorizationStatus(for: .readWrite)
     }
 
+    public func libraryAssetCount() -> Int {
+        PHAsset.fetchAssets(with: nil).count
+    }
+
     public func requestAuthorization() async -> PHAuthorizationStatus {
         await PHPhotoLibrary.requestAuthorization(for: .readWrite)
     }
 
     /// Scans the local Photo Library and emits progress callbacks `(fraction, currentIndex, totalCount)`.
     public func scanLocalLibrary(
-        maxAssets: Int = 1800,
+        maxAssets: Int = PhotoLibraryScanner.maxAssetsPerScan,
         onProgress: @Sendable (Double, Int, Int) -> Void
     ) async -> [MediaCandidate] {
         let fetchOptions = PHFetchOptions()
@@ -57,10 +64,12 @@ public final class PhotoLibraryScanner: @unchecked Sendable {
             let isScreenRecording = isVideo && Self.looksLikeScreenRecording(asset: asset, filename: fileName)
 
             var dHash: UInt64 = 0
+            var hasReliableHash = false
             var sharpness = 75.0
 
             if !isVideo {
                 if let sample = await rasterizeSmallRGBA(for: asset, side: 48) {
+                    hasReliableHash = true
                     dHash = PerceptualHasher.dHash(rgbaPixels: sample.rgba, width: sample.width, height: sample.height)
                     let luma = BlurAnalyzer.rgbaToLuminance(sample.rgba, width: sample.width, height: sample.height)
                     sharpness = BlurAnalyzer.sharpnessScore(luminance: luma, width: sample.width, height: sample.height)
@@ -105,7 +114,9 @@ public final class PhotoLibraryScanner: @unchecked Sendable {
                     isScreenRecording: isScreenRecording,
                     isLivePhoto: isLive,
                     isVideo: isVideo,
-                    syntheticScene: nil
+                    syntheticScene: nil,
+                    hasReliableHash: hasReliableHash,
+                    isFavorite: asset.isFavorite
                 )
             )
         }

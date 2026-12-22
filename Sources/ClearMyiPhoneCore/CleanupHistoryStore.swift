@@ -56,6 +56,7 @@ public enum CleanupRecoveryStatus: Codable, Hashable, Sendable {
     case restored(restoredAt: Date)
     case optimizedCopySaved
     case demoSimulated
+    case permanentlyRemoved(removedAt: Date)
 
     public func badgeLabel(referenceDate: Date = Date()) -> String {
         localizedBadgeLabel(in: .en, referenceDate: referenceDate)
@@ -77,6 +78,8 @@ public enum CleanupRecoveryStatus: Codable, Hashable, Sendable {
             return AppLocalizer.string(.recoveryBadgeOptimizedCopySaved, locale: locale)
         case .demoSimulated:
             return AppLocalizer.string(.recoveryBadgeDemoSimulated, locale: locale)
+        case .permanentlyRemoved:
+            return AppLocalizer.string(.recoveryBadgePermanentlyRemoved, locale: locale)
         }
     }
 
@@ -127,6 +130,9 @@ public final class CleanupHistoryStore: @unchecked Sendable {
     public let storageURL: URL
     public let quarantineDirectoryURL: URL
     private var records: [CleanupHistoryEntry] = []
+    /// While sample data is shown nothing is written to disk, so the real ledger (and with it the only record of
+    /// where quarantined files belong) survives demo mode.
+    private var isShowingDemoData = false
 
     public init(storageURL: URL? = nil, quarantineDirectoryURL: URL? = nil) {
         let baseFolder: URL = {
@@ -179,9 +185,7 @@ public final class CleanupHistoryStore: @unchecked Sendable {
         )
         lock.lock()
         records.insert(entry, at: 0)
-        if records.count > 200 {
-            records = Array(records.prefix(200))
-        }
+        records = Self.trimmed(records)
         let snapshot = records
         lock.unlock()
         saveToDisk(snapshot)
@@ -190,8 +194,77 @@ public final class CleanupHistoryStore: @unchecked Sendable {
 
     public func replaceAllForDemo(_ demoEntries: [CleanupHistoryEntry]) {
         lock.lock()
+        isShowingDemoData = true
         records = demoEntries.sorted { $0.timestamp > $1.timestamp }
         lock.unlock()
+    }
+
+    /// Drops the sample entries and brings back the ledger saved on disk.
+    public func endDemo() {
+        lock.lock()
+        guard isShowingDemoData else {
+            lock.unlock()
+            return
+        }
+        isShowingDemoData = false
+        records = []
+        lock.unlock()
+        loadFromDisk()
+    }
+
+    /// Keeps the 200 newest entries, plus every older one that still has files waiting in quarantine.
+    private static func trimmed(_ entries: [CleanupHistoryEntry], limit: Int = 200) -> [CleanupHistoryEntry] {
+        guard entries.count > limit else { return entries }
+        return entries.enumerated().compactMap { index, entry in
+            index < limit || entry.recoveryStatus.canRestoreInApp ? entry : nil
+        }
+    }
+
+    /// Bytes still held in the Recovery Quarantine. They only become free space once it is emptied.
+    public var quarantinedBytes: Int64 {
+        quarantinedFileURLs().reduce(0) { sum, url in
+            sum + Int64((try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0)
+        }
+    }
+
+    /// Permanently deletes every quarantined file. Call only after the user has confirmed.
+    @discardableResult
+    public func emptyQuarantine(at date: Date = Date()) -> Int64 {
+        lock.lock()
+        let isDemo = isShowingDemoData
+        lock.unlock()
+        guard !isDemo else { return 0 }
+
+        var removedBytes: Int64 = 0
+        var remainingNames = Set<String>()
+        for url in quarantinedFileURLs() {
+            let size = Int64((try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0)
+            if (try? FileManager.default.removeItem(at: url)) != nil {
+                removedBytes += size
+            } else {
+                remainingNames.insert(url.lastPathComponent)
+            }
+        }
+
+        lock.lock()
+        for index in records.indices {
+            guard case .quarantinedFiles(let files) = records[index].recoveryStatus else { continue }
+            let left = files.filter { remainingNames.contains($0.quarantinedFileName) }
+            records[index].recoveryStatus = left.isEmpty
+                ? .permanentlyRemoved(removedAt: date)
+                : .quarantinedFiles(files: left)
+        }
+        let snapshot = records
+        lock.unlock()
+        saveToDisk(snapshot)
+        return removedBytes
+    }
+
+    private func quarantinedFileURLs() -> [URL] {
+        (try? FileManager.default.contentsOfDirectory(
+            at: quarantineDirectoryURL,
+            includingPropertiesForKeys: [.fileSizeKey]
+        )) ?? []
     }
 
     /// Moves files into local quarantine instead of irreversible deletion so users can restore them in 1 tap.
@@ -284,18 +357,25 @@ public final class CleanupHistoryStore: @unchecked Sendable {
         }
 
         var restoredCount = 0
+        var stillQuarantined: [QuarantinedFileRecord] = []
         for q in files {
             let srcURL = quarantineDirectoryURL.appendingPathComponent(q.quarantinedFileName)
-            let dstURL = URL(fileURLWithPath: q.originalPath)
+            let originalURL = URL(fileURLWithPath: q.originalPath)
+            // Never replace a file that has appeared at the original path since the cleanup.
+            let dstURL = Self.unusedURL(near: originalURL, allowingReplacementOf: q.generatedReplacementPath)
             try? FileManager.default.createDirectory(at: dstURL.deletingLastPathComponent(), withIntermediateDirectories: true)
             if FileManager.default.fileExists(atPath: srcURL.path) {
-                try? FileManager.default.removeItem(at: dstURL)
+                if dstURL.path == q.generatedReplacementPath {
+                    try? FileManager.default.removeItem(at: dstURL)
+                }
                 if (try? FileManager.default.moveItem(at: srcURL, to: dstURL)) != nil {
                     if let replacement = q.generatedReplacementPath,
                        replacement != q.originalPath {
                         try? FileManager.default.removeItem(atPath: replacement)
                     }
                     restoredCount += 1
+                } else {
+                    stillQuarantined.append(q)
                 }
             }
         }
@@ -303,13 +383,34 @@ public final class CleanupHistoryStore: @unchecked Sendable {
         if restoredCount > 0 {
             lock.lock()
             if let refreshIdx = records.firstIndex(where: { $0.id == id }) {
-                records[refreshIdx].recoveryStatus = .restored(restoredAt: restoredAt)
+                records[refreshIdx].recoveryStatus = stillQuarantined.isEmpty
+                    ? .restored(restoredAt: restoredAt)
+                    : .quarantinedFiles(files: stillQuarantined)
             }
             let snap = records
             lock.unlock()
             saveToDisk(snap)
         }
         return restoredCount
+    }
+
+    /// The original URL when it is free, otherwise the same name with " (restored)" and a number if needed.
+    private static func unusedURL(near original: URL, allowingReplacementOf replacementPath: String?) -> URL {
+        let fm = FileManager.default
+        if !fm.fileExists(atPath: original.path) || original.path == replacementPath {
+            return original
+        }
+        let folder = original.deletingLastPathComponent()
+        let base = original.deletingPathExtension().lastPathComponent
+        let ext = original.pathExtension
+        var attempt = 1
+        while true {
+            let suffix = attempt == 1 ? " (restored)" : " (restored \(attempt))"
+            var candidate = folder.appendingPathComponent(base + suffix)
+            if !ext.isEmpty { candidate = candidate.appendingPathExtension(ext) }
+            if !fm.fileExists(atPath: candidate.path) { return candidate }
+            attempt += 1
+        }
     }
 
     /// Formats the cleanup ledger into a clean plain-text `.txt` report for `ShareLink` export.
@@ -374,6 +475,10 @@ public final class CleanupHistoryStore: @unchecked Sendable {
     }
 
     private func saveToDisk(_ snapshot: [CleanupHistoryEntry]) {
+        lock.lock()
+        let isDemo = isShowingDemoData
+        lock.unlock()
+        guard !isDemo else { return }
         try? FileManager.default.createDirectory(at: storageURL.deletingLastPathComponent(), withIntermediateDirectories: true)
         guard let data = try? JSONEncoder().encode(snapshot) else { return }
         try? data.write(to: storageURL, options: [.atomic])

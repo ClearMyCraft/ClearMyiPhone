@@ -377,8 +377,10 @@ public enum ImageSqueezer {
         throw ImageSqueezerError.encodeFailed
     }
 
-    /// Squeezes an `On My iPhone` image file on disk via `ImageIO` and moves the uncompressed original into
-    /// `CleanupHistoryStore`'s local Recovery Quarantine for 1-tap restoration.
+    /// Squeezes an `On My iPhone` image file on disk via `ImageIO`.
+    ///
+    /// With a `historyStore`, the original moves into the local Recovery Quarantine for 1-tap restoration.
+    /// Without one, the original is left exactly as it was and the smaller copy is saved next to it.
     public static func squeezeImageFile(
         at sourceURL: URL,
         preset: ImageSqueezePreset = .visuallyLosslessHEIC,
@@ -396,11 +398,15 @@ public enum ImageSqueezer {
             .appendingPathExtension(result.suggestedFileExtension)
             .standardizedFileURL
 
-        if targetURL.path != stdSource.path && FileManager.default.fileExists(atPath: targetURL.path) {
+        let replacesOriginalInPlace = targetURL.path == stdSource.path && historyStore != nil
+        var attempt = 1
+        while !replacesOriginalInPlace && FileManager.default.fileExists(atPath: targetURL.path) {
+            let suffix = attempt == 1 ? "-squeezed" : "-squeezed-\(attempt)"
             targetURL = parentDir
-                .appendingPathComponent("\(baseName)-squeezed")
+                .appendingPathComponent(baseName + suffix)
                 .appendingPathExtension(result.suggestedFileExtension)
                 .standardizedFileURL
+            attempt += 1
         }
 
         let displayLabel = "\(stdSource.lastPathComponent) (\(ByteFormatting.string(fromByteCount: result.beforeBytes)) → \(ByteFormatting.string(fromByteCount: result.afterBytes)))"
@@ -409,14 +415,17 @@ public enum ImageSqueezer {
             if targetURL.path == stdSource.path {
                 let stagingURL = parentDir.appendingPathComponent(".clearmyiphone-squeeze-\(UUID().uuidString.prefix(8)).tmp")
                 try result.data.write(to: stagingURL, options: [.atomic])
-                let entry = historyStore.quarantineSqueezedFile(
+                guard let entry = historyStore.quarantineSqueezedFile(
                     sourceURL: stdSource,
                     displayLabel: displayLabel,
                     beforeBytes: result.beforeBytes,
                     afterBytes: result.afterBytes,
                     generatedReplacementPath: targetURL.path,
                     timestamp: timestamp
-                )
+                ) else {
+                    try? FileManager.default.removeItem(at: stagingURL)
+                    throw CocoaError(.fileWriteNoPermission)
+                }
                 try FileManager.default.moveItem(at: stagingURL, to: targetURL)
                 return (result, targetURL, entry)
             } else {
@@ -433,9 +442,6 @@ public enum ImageSqueezer {
             }
         } else {
             try result.data.write(to: targetURL, options: [.atomic])
-            if targetURL.path != stdSource.path {
-                try? FileManager.default.removeItem(at: stdSource)
-            }
             return (result, targetURL, nil)
         }
     }

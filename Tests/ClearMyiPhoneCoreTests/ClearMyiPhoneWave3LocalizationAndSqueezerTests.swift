@@ -181,7 +181,7 @@ struct ClearMyiPhoneWave3LocalizationAndSqueezerTests {
         }
     }
 
-    @Test("Zero unlocalized hardcoded Text/Button/Label/navigationTitle/alert string literals remain in App/ and Info.plist is v0.2.1")
+    @Test("Zero unlocalized hardcoded Text/Button/Label/navigationTitle/alert string literals remain in App/ and Info.plist matches the latest release")
     func zeroHardcodedUIProseInAppAndBundleMetadataParity() throws {
         let repoRoot = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
@@ -209,14 +209,16 @@ struct ClearMyiPhoneWave3LocalizationAndSqueezerTests {
             )
         }
 
-        // Verify Info.plist version 0.2.1 (build 3) and all 6 .lproj bundle directories
+        // Verify Info.plist matches the newest release in CHANGELOG.md, and all 6 .lproj bundle directories
         let infoPlistURL = repoRoot.appendingPathComponent("Resources/Info.plist")
         let plistData = try Data(contentsOf: infoPlistURL)
         let plist = try #require(
             try PropertyListSerialization.propertyList(from: plistData, format: nil) as? [String: Any]
         )
-        #expect(plist["CFBundleShortVersionString"] as? String == "0.2.1")
-        #expect(plist["CFBundleVersion"] as? String == "3")
+        let changelog = try String(contentsOf: repoRoot.appendingPathComponent("CHANGELOG.md"), encoding: .utf8)
+        let latestRelease = try #require(changelog.firstMatch(of: /(?m)^## \[(\d+\.\d+\.\d+)\]/))
+        #expect(plist["CFBundleShortVersionString"] as? String == String(latestRelease.1))
+        #expect(Int(plist["CFBundleVersion"] as? String ?? "") != nil)
         #expect(plist["CFBundleLocalizations"] as? [String] == ["en", "es", "de", "fr", "ja", "zh-Hans"])
 
         for locale in AppLocale.allCases {

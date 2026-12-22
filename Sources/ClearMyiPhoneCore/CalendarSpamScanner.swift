@@ -173,20 +173,15 @@ public struct CalendarSpamReport: Sendable, Equatable {
 
 /// On-device heuristic detector for rogue `.ics` calendar subscriptions, fake security scareware alerts, and phishing links.
 public enum CalendarSpamScanner {
+    /// Phrases that only make sense in spam.
     private static let scarewareKeywords: [String] = [
-        "virus",
-        "infected",
         "iphone security",
-        "security alert",
-        "security warning",
         "system warning",
         "system protection",
         "device protection",
         "tap to clean",
         "clean your iphone",
         "iphone is hacked",
-        "malware",
-        "trojan",
         "claim your prize",
         "you won",
         "lucky winner",
@@ -194,9 +189,20 @@ public enum CalendarSpamScanner {
         "bitcoin payout",
         "crypto reward",
         "btc transfer",
-        "account suspended",
-        "warranty expired",
         "action required immediately"
+    ]
+
+    /// Words that also turn up in ordinary events ("Flu virus vaccine", "Malware training"). They count only when
+    /// the event has another sign of spam: a link, a daily repeat, or a subscribed calendar.
+    private static let ambiguousKeywords: [String] = [
+        "virus",
+        "infected",
+        "malware",
+        "trojan",
+        "security alert",
+        "security warning",
+        "account suspended",
+        "warranty expired"
     ]
 
     private static let suspiciousTLDs: [String] = [
@@ -217,7 +223,7 @@ public enum CalendarSpamScanner {
         for cal in calendars where cal.isSubscribed {
             let lowerTitle = "\(cal.title) \(cal.sourceTitle)".lowercased()
             let matchesTrusted = trustedSubscriptionKeywords.contains { lowerTitle.contains($0) }
-            let hasKeyword = scarewareKeywords.contains { lowerTitle.contains($0) }
+            let hasKeyword = (scarewareKeywords + ambiguousKeywords).contains { lowerTitle.contains($0) }
             if hasKeyword || !matchesTrusted {
                 suspiciousCalendarIDs.insert(cal.id)
             }
@@ -244,7 +250,13 @@ public enum CalendarSpamScanner {
                 event.urlString ?? ""
             ].joined(separator: " ").lowercased()
 
-            if let hit = scarewareKeywords.first(where: { combinedText.contains($0) }) {
+            let hasSupportingSignal = event.isSubscribedCalendar
+                || event.hasDailyHighFrequencyRecurrence
+                || combinedText.contains("http://")
+                || combinedText.contains("https://")
+            let keywordsInPlay = hasSupportingSignal ? scarewareKeywords + ambiguousKeywords : scarewareKeywords
+
+            if let hit = keywordsInPlay.first(where: { combinedText.contains($0) }) {
                 reasons.insert(.scarewareOrPhishingKeyword)
                 hitKeyword = hit
                 matchedIndicator = AppLocalizer.format(.calendarMatchedKeywordIndicator, locale: .en, hit)

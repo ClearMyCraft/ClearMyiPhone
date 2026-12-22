@@ -166,8 +166,9 @@ public enum SystemDataExplainer {
         if let explicitSystemDataOverheadBytes {
             overhead = max(0, explicitSystemDataOverheadBytes)
         } else {
-            // Conservative observable lower-bound from APFS purgeable cache + excess high-occupancy pressure
-            overhead = snapshot.purgeableSystemBytes + (snapshot.usedPercentageInt >= 88 ? 24_000_000_000 : 8_000_000_000)
+            // iOS gives apps no way to read the size of System Data. The purgeable space is the only part that can be
+            // measured, so report that and nothing else rather than guessing a larger number.
+            overhead = snapshot.purgeableSystemBytes
         }
 
         let steps = [

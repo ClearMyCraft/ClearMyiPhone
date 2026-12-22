@@ -170,6 +170,11 @@ public struct MediaCandidate: Identifiable, Hashable, Codable, Sendable {
     public let isLivePhoto: Bool
     public let isVideo: Bool
     public let syntheticScene: SyntheticSceneStyle?
+    /// `false` when no thumbnail could be read (for example an iCloud-only photo), so `dHash` says nothing
+    /// about the picture and must never be used to call it a duplicate.
+    public let hasReliableHash: Bool
+    /// Photos marked as a favorite are never preselected for removal.
+    public let isFavorite: Bool
 
     public init(
         id: String,
@@ -187,7 +192,9 @@ public struct MediaCandidate: Identifiable, Hashable, Codable, Sendable {
         isScreenRecording: Bool = false,
         isLivePhoto: Bool = false,
         isVideo: Bool = false,
-        syntheticScene: SyntheticSceneStyle? = nil
+        syntheticScene: SyntheticSceneStyle? = nil,
+        hasReliableHash: Bool = true,
+        isFavorite: Bool = false
     ) {
         self.id = id
         self.title = title
@@ -205,6 +212,8 @@ public struct MediaCandidate: Identifiable, Hashable, Codable, Sendable {
         self.isLivePhoto = isLivePhoto
         self.isVideo = isVideo
         self.syntheticScene = syntheticScene
+        self.hasReliableHash = hasReliableHash
+        self.isFavorite = isFavorite
     }
 
     public var pixelCount: Int64 {

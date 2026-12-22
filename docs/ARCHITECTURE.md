@@ -15,7 +15,7 @@ ClearMyiPhone/
 │   ├── CalendarSpamScanner.swift      # Scareware keyword, phishing TLD & rogue subscription detector
 │   ├── ContactsDeclutterEngine.swift  # Phone/email/name normalization, merge preview & .vcf Backup Vault
 │   ├── PrivacyHygieneEngine.swift     # ImageIO EXIF/GPS scrubber, PDFKit cleaner & tracking-URL sanitizer
-│   ├── SystemDataExplainer.swift      # Named iOS "System Data" buckets & runaway cache bug detector
+│   ├── SystemDataExplainer.swift      # Named iOS "System Data" buckets & purgeable-space check
 │   ├── CleanupHistoryStore.swift      # Persistent cleanup ledger, 1-tap File Quarantine & .txt log exporter
 │   ├── StorageTrendStore.swift        # Multi-scan category growth deltas ("What Grew Since Last Scan")
 │   ├── ScanScheduleConfig.swift       # Reminder cadences & low-storage threshold evaluation math
@@ -45,8 +45,7 @@ ClearMyiPhone/
 │   ├── CleanupHistorySheet.swift      # Cleanup ledger, 1-tap Quarantine restore & .txt ShareLink export
 │   └── ProtectedVaultSheet.swift      # Exclusions vault & Demo Library toggle
 ├── Tools/
-│   ├── MakeIcon.swift                 # Composites LogoSource.png onto opaque #0b0c18 AppIcon1024.png
-│   └── MakeHeroBanners.swift          # Generates dark & light README hero banners from real screenshots
+│   └── MakeIcon.swift                 # Composites LogoSource.png onto opaque #0b0c18 AppIcon1024.png
 └── scripts/
     ├── build_ios.sh                   # Compiles Simulator .app and ad-hoc signed Device .ipa via swiftc
     └── package.sh                     # Produces versioned .ipa, Simulator .zip, and SHA256SUMS.txt
@@ -61,7 +60,7 @@ Each photo is rasterized locally via `PHCachingImageManager` (`isNetworkAccessAl
 `MediaOptimizerService` re-encodes large 4K60/ProRes videos locally via `AVAssetExportSession` (using async `export(to:as:)` on iOS 18+ with an automatic iOS 17 `exportAsynchronously` fallback), preserving `PHAsset.creationDate` and `location`. For Live Photos, `PHAssetResourceManager` streams the primary full-resolution still photo resource without the paired motion video clip.
 
 ### 3. Plain-Language `"System Data"` Diagnostics, Trends & Cleanup Recovery Ledger
-- **System Data Explainer (`SystemDataExplainer`)**: Separates iOS's opaque grey storage bucket into 6 transparent components (*Cleanable in App* vs. *Requires iOS Settings*) and flags `>= 35 GB` runaway cache bloat or `>= 12 GB` unflushed APFS staging queues with 3-step remediation.
+- **System Data Explainer (`SystemDataExplainer`)**: Separates iOS's opaque grey storage bucket into 6 transparent components (*Cleanable in App* vs. *Requires iOS Settings*) and points out `>= 12 GB` of measured purgeable space with 3-step remediation. iOS gives apps no way to read the size of System Data, so the app never estimates it; the `>= 35 GB` state appears only with the sample data in demo mode.
 - **Cleanup History & Quarantine (`CleanupHistoryStore`)**: Logs every batch locally, moves `On My iPhone` file cleanups into a local Recovery Quarantine directory for 1-tap restoration, tracks 30-day iOS *Recently Deleted* windows, and exports `.txt` audit logs.
 - **Storage Trends (`StorageTrendStore`)**: Compares category byte snapshots across scans to compute *"What Grew Since Last Scan"* deltas.
 - **Schedules & Shortcuts (`ScanScheduleManager` + `ClearMyShortcuts`)**: Schedules strictly non-destructive `UNCalendarNotificationTrigger` reminders and exposes native `AppIntents` actions to the iOS Shortcuts ecosystem.

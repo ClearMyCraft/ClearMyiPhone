@@ -71,23 +71,44 @@ public struct PhotoDeclutterConfiguration: Sendable {
     public var maxBurstTimeWindowSeconds: TimeInterval
     public var blurSharpnessThreshold: Double
     public var minimumLargeVideoBytes: Int64
+    /// Screenshots newer than this are listed but not preselected: they are often tickets or codes still in use.
+    public var minimumPreselectedScreenshotAgeDays: Int
 
     public init(
         maxBurstHammingDistance: Int = 10,
         maxExactDuplicateHammingDistance: Int = 3,
         maxBurstTimeWindowSeconds: TimeInterval = 4 * 3600,
         blurSharpnessThreshold: Double = BlurAnalyzer.defaultSharpnessThreshold,
-        minimumLargeVideoBytes: Int64 = 80_000_000
+        minimumLargeVideoBytes: Int64 = 80_000_000,
+        minimumPreselectedScreenshotAgeDays: Int = 30
     ) {
         self.maxBurstHammingDistance = maxBurstHammingDistance
         self.maxExactDuplicateHammingDistance = maxExactDuplicateHammingDistance
         self.maxBurstTimeWindowSeconds = maxBurstTimeWindowSeconds
         self.blurSharpnessThreshold = blurSharpnessThreshold
         self.minimumLargeVideoBytes = minimumLargeVideoBytes
+        self.minimumPreselectedScreenshotAgeDays = minimumPreselectedScreenshotAgeDays
     }
 }
 
 public enum PhotoDeclutterEngine {
+    /// Whether two photos match each other directly, rather than through a chain of other photos.
+    static func isDirectMatch(
+        _ lhs: MediaCandidate,
+        _ rhs: MediaCandidate,
+        configuration: PhotoDeclutterConfiguration
+    ) -> Bool {
+        guard lhs.hasReliableHash, rhs.hasReliableHash else { return false }
+        let distance = PerceptualHasher.hammingDistance(lhs.dHash, rhs.dHash)
+        let timeDelta = abs(rhs.createdAt.timeIntervalSince(lhs.createdAt))
+        if distance <= configuration.maxBurstHammingDistance && timeDelta <= configuration.maxBurstTimeWindowSeconds {
+            return true
+        }
+        return distance <= configuration.maxExactDuplicateHammingDistance
+            && PerceptualHasher.isInformative(lhs.dHash)
+            && PerceptualHasher.isInformative(rhs.dHash)
+    }
+
     /// Groups visually similar burst photos and saved duplicates, selecting the sharpest / highest-resolution
     /// photo in each cluster as `bestShot` ("Best Shot — Kept") and returning redundant copies for review.
     public static func clusterSimilarMedia(
@@ -96,7 +117,10 @@ public enum PhotoDeclutterEngine {
         configuration: PhotoDeclutterConfiguration = PhotoDeclutterConfiguration()
     ) -> [SimilarityCluster] {
         let eligible = candidates
-            .filter { !protectedIDs.contains($0.id) && !$0.isVideo && !$0.isScreenshot && !$0.isScreenRecording }
+            .filter {
+                !protectedIDs.contains($0.id) && !$0.isVideo && !$0.isScreenshot && !$0.isScreenRecording
+                    && $0.hasReliableHash
+            }
             .sorted {
                 if $0.createdAt != $1.createdAt {
                     return $0.createdAt < $1.createdAt
@@ -128,15 +152,7 @@ public enum PhotoDeclutterEngine {
             for j in (i + 1)..<n {
                 let lhs = eligible[i]
                 let rhs = eligible[j]
-                let distance = PerceptualHasher.hammingDistance(lhs.dHash, rhs.dHash)
-                let timeDelta = abs(rhs.createdAt.timeIntervalSince(lhs.createdAt))
-
-                let isBurstMatch =
-                    distance <= configuration.maxBurstHammingDistance &&
-                    timeDelta <= configuration.maxBurstTimeWindowSeconds
-                let isNearExactDuplicate = distance <= configuration.maxExactDuplicateHammingDistance
-
-                if isBurstMatch || isNearExactDuplicate {
+                if isDirectMatch(lhs, rhs, configuration: configuration) {
                     union(i, j)
                 }
             }
@@ -206,7 +222,8 @@ public enum PhotoDeclutterEngine {
     public static func analyze(
         candidates: [MediaCandidate],
         protectedIDs: Set<String> = [],
-        configuration: PhotoDeclutterConfiguration = PhotoDeclutterConfiguration()
+        configuration: PhotoDeclutterConfiguration = PhotoDeclutterConfiguration(),
+        referenceDate: Date = Date()
     ) -> PhotoDeclutterReport {
         let unprotected = candidates.filter { !protectedIDs.contains($0.id) }
 
@@ -250,10 +267,20 @@ public enum PhotoDeclutterEngine {
             .sorted { $0.byteSize > $1.byteSize }
 
         var preselected = Set<String>()
-        for copy in clusters.flatMap(\.redundantCopies) {
-            preselected.insert(copy.id)
+        // Clusters can chain (A matches B, B matches C), so only copies that match the kept photo itself are
+        // preselected. The rest stay in the group for the user to decide.
+        for cluster in clusters {
+            for copy in cluster.redundantCopies
+            where !copy.isFavorite && isDirectMatch(cluster.bestShot, copy, configuration: configuration) {
+                preselected.insert(copy.id)
+            }
         }
-        for shot in screenshots {
+        // Screen recordings are recognised by shape alone, so they are never preselected.
+        let screenshotCutoff = referenceDate.addingTimeInterval(
+            -86_400 * TimeInterval(configuration.minimumPreselectedScreenshotAgeDays)
+        )
+        for shot in screenshots
+        where shot.isScreenshot && !shot.isFavorite && shot.createdAt <= screenshotCutoff {
             preselected.insert(shot.id)
         }
 

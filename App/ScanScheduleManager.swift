@@ -48,12 +48,13 @@ public final class ScanScheduleManager: @unchecked Sendable {
     }
 
     public func applyReminderCadence(_ cadence: ScanReminderCadence, isDemoMode: Bool = false) async -> Bool {
+        // Trying the setting in the demo must not change the reminder the user really has.
+        if isDemoMode { return true }
         UserDefaults.standard.set(cadence.rawValue, forKey: cadenceKey)
         let center = UNUserNotificationCenter.current()
         center.removePendingNotificationRequests(withIdentifiers: [scheduledReminderID])
 
         guard cadence != .off else { return true }
-        if isDemoMode { return true }
 
         let granted = await requestNotificationPermissionIfNeeded()
         guard granted else { return false }

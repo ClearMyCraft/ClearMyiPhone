@@ -102,6 +102,7 @@ public final class StorageTrendStore: @unchecked Sendable {
     private let lock = NSLock()
     public let storageURL: URL
     private var history: [StorageTrendSnapshot] = []
+    private var isShowingDemoData = false
 
     public init(storageURL: URL? = nil) {
         if let storageURL {
@@ -167,8 +168,22 @@ public final class StorageTrendStore: @unchecked Sendable {
 
     public func replaceAllForDemo(_ demoSnapshots: [StorageTrendSnapshot]) {
         lock.lock()
+        isShowingDemoData = true
         history = demoSnapshots.sorted { $0.capturedAt < $1.capturedAt }
         lock.unlock()
+    }
+
+    /// Drops the sample snapshots and brings back the ones saved on disk.
+    public func endDemo() {
+        lock.lock()
+        guard isShowingDemoData else {
+            lock.unlock()
+            return
+        }
+        isShowingDemoData = false
+        history = []
+        lock.unlock()
+        loadFromDisk()
     }
 
     /// Compares the latest scan against the prior scan snapshot to show what grew and what shrank.
@@ -193,6 +208,10 @@ public final class StorageTrendStore: @unchecked Sendable {
     }
 
     private func saveToDisk(_ snapshot: [StorageTrendSnapshot]) {
+        lock.lock()
+        let isDemo = isShowingDemoData
+        lock.unlock()
+        guard !isDemo else { return }
         try? FileManager.default.createDirectory(at: storageURL.deletingLastPathComponent(), withIntermediateDirectories: true)
         guard let data = try? JSONEncoder().encode(snapshot) else { return }
         try? data.write(to: storageURL, options: [.atomic])

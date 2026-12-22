@@ -5,6 +5,26 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Sem
 
 ## [Unreleased]
 
+### Fixed
+- **Squeezing a file with "Move originals" turned off deleted the original for good.** The original now stays exactly as it was, and the smaller copy is saved next to it.
+- **Photos stored only in iCloud could be grouped as duplicates and preselected** because their thumbnails could not be read. They are now left out of duplicate groups, and so are featureless photos (clear skies, blank pages) taken on different days.
+- **Trying demo mode could overwrite the real cleanup history**, and with it the only record of where quarantined files belong. Demo mode no longer writes anything to disk.
+- **Restoring a quarantined file could overwrite a newer file** with the same name. The restored file is now saved next to it.
+- **Merging contacts** no longer joins different people who share a phone number, and it keeps labels, addresses, birthdays, web pages, photos and short numbers. Restoring a backup adds only the contacts that are missing instead of a second copy of everyone.
+- Removing empty contacts no longer touches cards that hold a phone number, address, birthday or photo.
+- Moving and restoring files in folders outside the app now opens the folder first, and says so when it does not work.
+- Compressing a video that would come out larger now stops and keeps the original.
+- Everyday calendar events that mention a word like "virus" are no longer flagged as spam.
+- Low free space alone is no longer reported as a "System Data bug". Only space that iOS lets the app measure is shown.
+
+### Added
+- Confirmation before deleting calendar events, merging or removing contacts, and restoring a contacts backup.
+- **Empty Quarantine** in Cleanup History, which is what actually frees the space of removed files.
+- The scan says when it covered only the newest photos of a larger library.
+
+### Changed
+- Only screenshots older than 30 days are preselected. Screen recordings and favorites never are.
+
 ## [0.3.0] - 2026-12-18
 
 ### Added

@@ -9,6 +9,7 @@ public enum MediaOptimizerError: Error, LocalizedError {
     case exportSessionUnavailable
     case exportFailed(String)
     case primaryPhotoResourceMissing
+    case noSavings
 
     public func localizedDescription(in locale: AppLocale) -> String {
         switch self {
@@ -22,6 +23,8 @@ public enum MediaOptimizerError: Error, LocalizedError {
             return AppLocalizer.format(.errorMediaExportFailed, locale: locale, msg)
         case .primaryPhotoResourceMissing:
             return AppLocalizer.string(.errorMediaStillResourceMissing, locale: locale)
+        case .noSavings:
+            return AppLocalizer.string(.errorMediaNoSavings, locale: locale)
         }
     }
 
@@ -102,6 +105,10 @@ public final class MediaOptimizerService: @unchecked Sendable {
 
         let values = try tempURL.resourceValues(forKeys: [.fileSizeKey])
         let afterBytes = Int64(values.fileSize ?? 0)
+        // An already efficient clip can come out larger. Stop here so the original is never swapped for it.
+        guard afterBytes > 0, afterBytes < candidate.byteSize else {
+            throw MediaOptimizerError.noSavings
+        }
 
         let originalDate = phAsset.creationDate
         let originalLocation = phAsset.location
@@ -119,7 +126,7 @@ public final class MediaOptimizerService: @unchecked Sendable {
             id: candidate.id,
             title: candidate.title,
             beforeBytes: candidate.byteSize,
-            afterBytes: afterBytes > 0 ? afterBytes : MediaOptimizerEngine.estimateVideoCompression(for: candidate, preset: preset).estimatedAfterBytes,
+            afterBytes: afterBytes,
             createdAssetIdentifier: placeholderBox.value
         )
     }

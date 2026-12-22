@@ -42,7 +42,7 @@ body:
     id: version
     attributes:
       label: ClearMyiPhone version
-      placeholder: "e.g. 0.2.1 or Nightly"
+      placeholder: "e.g. 0.3.0 or Nightly"
     validations:
       required: true
   - type: input

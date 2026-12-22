@@ -5,6 +5,7 @@ struct CleanupHistorySheet: View {
     @Bindable var viewModel: AppViewModel
     @ObservedObject private var localizer = AppLocalizer.shared
     @Environment(\.dismiss) private var dismiss
+    @State private var isConfirmingEmptyQuarantine = false
 
     var body: some View {
         NavigationStack {
@@ -90,6 +91,32 @@ struct CleanupHistorySheet: View {
                         .background(Capsule().fill(AppTab.health.accentGradient))
                         .foregroundStyle(.white)
                         .padding(.top, 2)
+                    }
+                }
+
+                if viewModel.quarantinedBytes > 0 {
+                    let heldText = ByteFormatting.string(fromByteCount: viewModel.quarantinedBytes, locale: loc)
+                    Button {
+                        isConfirmingEmptyQuarantine = true
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: "trash.fill")
+                            Text(localizer.f(.emptyQuarantineButton, heldText))
+                        }
+                        .font(.system(size: 12, weight: .semibold))
+                        .padding(.horizontal, 13)
+                        .padding(.vertical, 8)
+                        .background(Capsule().fill(Color.white.opacity(0.10)))
+                        .foregroundStyle(.white)
+                    }
+                    .buttonStyle(.plain)
+                    .alert(localizer.t(.confirmEmptyQuarantineTitle), isPresented: $isConfirmingEmptyQuarantine) {
+                        Button(localizer.t(.cancelButton), role: .cancel) {}
+                        Button(localizer.f(.emptyQuarantineButton, heldText), role: .destructive) {
+                            viewModel.emptyQuarantine()
+                        }
+                    } message: {
+                        Text(localizer.f(.confirmEmptyQuarantineBody, heldText))
                     }
                 }
             }

@@ -7,6 +7,8 @@ public struct ContactRecord: Identifiable, Hashable, Codable, Sendable {
     public let organizationName: String
     public let phoneNumbers: [String]
     public let emailAddresses: [String]
+    /// `true` when the card holds anything besides name, organization, phone and email
+    /// (an address, birthday, photo, web page and so on).
     public let hasSupplementalFields: Bool
 
     public init(
@@ -170,6 +172,16 @@ public struct ContactsDeclutterReport: Sendable, Equatable {
         self.incompleteContacts = incompleteContacts
     }
 
+    /// Cards with no phone, no email and nothing else worth keeping. Only these are ever offered for removal:
+    /// a nameless card that still holds a phone number is listed for review but never deleted.
+    public var removableEmptyShells: [IncompleteContactFinding] {
+        incompleteContacts.filter { finding in
+            !finding.contact.hasSupplementalFields
+                && finding.contact.phoneNumbers.allSatisfy { $0.trimmingCharacters(in: .whitespaces).isEmpty }
+                && finding.contact.emailAddresses.allSatisfy { $0.trimmingCharacters(in: .whitespaces).isEmpty }
+        }
+    }
+
     public var redundantDuplicateCount: Int {
         duplicateClusters.reduce(0) { $0 + $1.mergedPreview.redundantContactIDs.count }
     }
@@ -328,6 +340,13 @@ public enum ContactsDeclutterEngine {
         return digits
     }
 
+    /// Identifies a number while merging. Short codes and extensions are too short to match people on, but they still
+    /// have to survive the merge.
+    public static func phoneMergeKey(_ raw: String) -> String {
+        let normalized = normalizePhone(raw)
+        return normalized.isEmpty ? raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() : normalized
+    }
+
     public static func normalizeEmail(_ raw: String) -> String {
         raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
     }
@@ -342,6 +361,45 @@ public enum ContactsDeclutterEngine {
         return combined
     }
 
+    /// Whether two cards could belong to the same person, going by name alone: one has no name, or one name is
+    /// contained in the other ("Jordan" and "Jordan Patel"). "Anna Lee" and "Tom Lee" are not compatible.
+    static func namesAreCompatible(_ lhs: ContactRecord, _ rhs: ContactRecord) -> Bool {
+        let left = Set(normalizeName(lhs.givenName, lhs.familyName).split(separator: " "))
+        let right = Set(normalizeName(rhs.givenName, rhs.familyName).split(separator: " "))
+        return left.isEmpty || right.isEmpty || left.isSubset(of: right) || right.isSubset(of: left)
+    }
+
+    /// Positions in `backup` of the cards that are not in the address book any more, so a restore adds back only
+    /// what is missing instead of a second copy of everyone.
+    public static func indicesMissing(from existing: [ContactRecord], backup: [ContactRecord]) -> [Int] {
+        var counts: [ContactFingerprint: Int] = [:]
+        for contact in existing {
+            counts[ContactFingerprint(contact), default: 0] += 1
+        }
+        return backup.indices.filter { index in
+            let key = ContactFingerprint(backup[index])
+            if let count = counts[key], count > 0 {
+                counts[key] = count - 1
+                return false
+            }
+            return true
+        }
+    }
+
+    private struct ContactFingerprint: Hashable {
+        let name: String
+        let organization: String
+        let phones: Set<String>
+        let emails: Set<String>
+
+        init(_ contact: ContactRecord) {
+            name = ContactsDeclutterEngine.normalizeName(contact.givenName, contact.familyName)
+            organization = contact.organizationName.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            phones = Set(contact.phoneNumbers.map { $0.filter(\.isWholeNumber) })
+            emails = Set(contact.emailAddresses.map { ContactsDeclutterEngine.normalizeEmail($0) })
+        }
+    }
+
     public static func analyze(contacts: [ContactRecord]) -> ContactsDeclutterReport {
         let n = contacts.count
         var incomplete: [IncompleteContactFinding] = []
@@ -354,7 +412,7 @@ public enum ContactsDeclutterEngine {
 
             if !hasName {
                 incomplete.append(IncompleteContactFinding(contact: contact, reason: .missingName))
-            } else if !hasReachability {
+            } else if !hasReachability && !contact.hasSupplementalFields {
                 incomplete.append(IncompleteContactFinding(contact: contact, reason: .missingPhoneAndEmail))
             }
         }
@@ -372,14 +430,28 @@ public enum ContactsDeclutterEngine {
             }
             return cur
         }
-        func union(_ a: Int, _ b: Int) {
+        var membersByRoot = Dictionary(uniqueKeysWithValues: (0..<n).map { ($0, [$0]) })
+        /// Joins two groups only when every name in one fits every name in the other, so people who share a
+        /// home phone or a family email are never merged into one card.
+        func union(_ a: Int, _ b: Int) -> Bool {
             let ra = find(a)
             let rb = find(b)
-            if ra != rb { parent[rb] = ra }
+            guard ra != rb else { return true }
+            let left = membersByRoot[ra] ?? [ra]
+            let right = membersByRoot[rb] ?? [rb]
+            for l in left {
+                for r in right where !namesAreCompatible(contacts[l], contacts[r]) {
+                    return false
+                }
+            }
+            parent[rb] = ra
+            membersByRoot[ra] = left + right
+            membersByRoot[rb] = nil
+            return true
         }
 
-        var phoneOwner: [String: Int] = [:]
-        var emailOwner: [String: Int] = [:]
+        var phoneOwner: [String: [Int]] = [:]
+        var emailOwner: [String: [Int]] = [:]
         var nameOwner: [String: Int] = [:]
         var kindByRoot: [Int: ContactDuplicateMatchKind] = [:]
 
@@ -388,30 +460,25 @@ public enum ContactsDeclutterEngine {
             for rawPhone in c.phoneNumbers {
                 let norm = normalizePhone(rawPhone)
                 guard !norm.isEmpty else { continue }
-                if let prev = phoneOwner[norm] {
-                    union(prev, idx)
+                for prev in phoneOwner[norm] ?? [] where prev != idx && union(prev, idx) {
                     kindByRoot[find(prev)] = .sharedPhone
-                } else {
-                    phoneOwner[norm] = idx
                 }
+                phoneOwner[norm, default: []].append(idx)
             }
             for rawEmail in c.emailAddresses {
                 let norm = normalizeEmail(rawEmail)
                 guard !norm.isEmpty else { continue }
-                if let prev = emailOwner[norm] {
-                    union(prev, idx)
+                for prev in emailOwner[norm] ?? [] where prev != idx && union(prev, idx) {
                     if kindByRoot[find(prev)] == nil {
                         kindByRoot[find(prev)] = .sharedEmail
                     }
-                } else {
-                    emailOwner[norm] = idx
                 }
+                emailOwner[norm, default: []].append(idx)
             }
             let normName = normalizeName(c.givenName, c.familyName)
             if normName.count >= 3 {
                 if let prev = nameOwner[normName] {
-                    union(prev, idx)
-                    if kindByRoot[find(prev)] == nil {
+                    if union(prev, idx), kindByRoot[find(prev)] == nil {
                         kindByRoot[find(prev)] = .identicalName
                     }
                 } else {
@@ -444,8 +511,8 @@ public enum ContactsDeclutterEngine {
             var mergedPhones: [String] = []
             for m in ranked {
                 for p in m.phoneNumbers {
-                    let norm = normalizePhone(p)
-                    if !norm.isEmpty && seenPhones.insert(norm).inserted {
+                    let key = phoneMergeKey(p)
+                    if !key.isEmpty && seenPhones.insert(key).inserted {
                         mergedPhones.append(p)
                     }
                 }

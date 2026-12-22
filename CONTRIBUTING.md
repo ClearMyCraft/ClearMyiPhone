@@ -36,7 +36,7 @@ Every PR must follow these rules:
 
 1. **100% on-device & offline.** Never add analytics, crash beacons, remote flags, or cloud uploads.
 2. **Stay honest about iOS.** Never add fake "RAM cleaner" or "battery calibration" features. Stick to real Apple APIs.
-3. **Keep removals recoverable.** Photo/video deletions must go through Apple's native confirmation sheet into *Recently Deleted*, Contacts merges must save a `.vcf` backup first, and Best Shots / Protected Vault items must never be pre-selected.
+3. **Keep removals recoverable.** Photo/video deletions must go through Apple's native confirmation sheet into *Recently Deleted*, Contacts merges must save a `.vcf` backup first, and Best Shots / Protected Vault items must never be pre-selected. The full list is in [`.claude/rules/safety.md`](.claude/rules/safety.md).
 4. **Keep core logic unit-tested.** Add tests in `Tests/ClearMyiPhoneCoreTests/` for new heuristics, and use `--demo` mode for any committed screenshots.
 
 ## Pull Requests

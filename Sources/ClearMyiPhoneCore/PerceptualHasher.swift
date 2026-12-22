@@ -58,6 +58,12 @@ public enum PerceptualHasher {
         (lhs ^ rhs).nonzeroBitCount
     }
 
+    /// `false` for hashes that carry almost no picture detail (all bits equal, or nearly so). Blank pages, clear
+    /// skies and smooth gradients all end up here, so two such photos matching does not make them duplicates.
+    public static func isInformative(_ hash: UInt64) -> Bool {
+        (6...58).contains(hash.nonzeroBitCount)
+    }
+
     /// Maps Hamming distance (`0...64`) to an intuitive visual similarity percentage (`0...100`).
     public static func similarityPercent(_ lhs: UInt64, _ rhs: UInt64) -> Int {
         let distance = hammingDistance(lhs, rhs)

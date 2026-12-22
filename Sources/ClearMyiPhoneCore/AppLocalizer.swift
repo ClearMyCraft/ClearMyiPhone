@@ -455,6 +455,24 @@ public enum L10nKey: String, CaseIterable, Sendable {
     case recoveryBadgeRestored
     case recoveryBadgeOptimizedCopySaved
     case recoveryBadgeDemoSimulated
+    case recoveryBadgePermanentlyRemoved
+    case errorMediaNoSavings
+    case scanStageAnalyzedNewest
+    case toastFilesQuarantineFailed
+    case toastRestoreFailed
+    case toastOriginalsKept
+    case confirmPurgeSpamTitle
+    case confirmPurgeSpamBody
+    case confirmMergeContactsTitle
+    case confirmMergeContactsBody
+    case confirmRemoveShellsTitle
+    case confirmRemoveShellsBody
+    case confirmRestoreContactsTitle
+    case confirmRestoreContactsBody
+    case emptyQuarantineButton
+    case confirmEmptyQuarantineTitle
+    case confirmEmptyQuarantineBody
+    case toastQuarantineEmptied
     case logAuditHeaderTitle
     case logAuditGeneratedLine
     case logAuditLifetimeReclaimedLine
@@ -1149,7 +1167,25 @@ public final class AppLocalizer: ObservableObject {
         .errorMediaAVAssetUnavailable: "Local video stream is unavailable offline.",
         .errorMediaExportSessionUnavailable: "Hardware HEVC encoder could not be initialized for this clip.",
         .errorMediaExportFailed: "Video compression failed: {0}",
-        .errorMediaStillResourceMissing: "Could not locate full-resolution still photo resource inside Live Photo."
+        .errorMediaStillResourceMissing: "Could not locate full-resolution still photo resource inside Live Photo.",
+        .recoveryBadgePermanentlyRemoved: "Permanently Removed",
+        .errorMediaNoSavings: "This video is already compact, so the original was left as it is.",
+        .scanStageAnalyzedNewest: "Analyzed the newest {0} of {1} items locally · Nothing uploaded",
+        .toastFilesQuarantineFailed: "These files could not be moved, so nothing was changed.",
+        .toastRestoreFailed: "These files could not be restored. Open their folder in the Files tab again, then retry.",
+        .toastOriginalsKept: "Smaller copies saved. Your originals were kept, so no space was freed yet.",
+        .confirmPurgeSpamTitle: "Delete {0} calendar events?",
+        .confirmPurgeSpamBody: "This also deletes every future repeat. Calendar events cannot be restored from this app.",
+        .confirmMergeContactsTitle: "Merge {0} groups of contacts?",
+        .confirmMergeContactsBody: "A .vcf backup is saved first. Contact notes cannot be read by apps, so notes on the merged duplicates will be lost.",
+        .confirmRemoveShellsTitle: "Remove {0} empty contacts?",
+        .confirmRemoveShellsBody: "These cards have no phone, email, address or photo. A .vcf backup is saved first.",
+        .confirmRestoreContactsTitle: "Restore missing contacts?",
+        .confirmRestoreContactsBody: "Adds back the contacts from this backup that are no longer in your address book. Existing contacts stay as they are.",
+        .emptyQuarantineButton: "Empty Quarantine ({0})",
+        .confirmEmptyQuarantineTitle: "Permanently delete quarantined files?",
+        .confirmEmptyQuarantineBody: "This frees {0}. The files cannot be restored afterwards.",
+        .toastQuarantineEmptied: "Freed {0} from the quarantine"
     ]
 
     // MARK: - 2. Spanish (es)
@@ -1619,7 +1655,25 @@ public final class AppLocalizer: ObservableObject {
         .errorMediaAVAssetUnavailable: "El flujo de video local no está disponible sin conexión.",
         .errorMediaExportSessionUnavailable: "No se pudo iniciar el codificador HEVC por hardware.",
         .errorMediaExportFailed: "Falló la compresión de video: {0}",
-        .errorMediaStillResourceMissing: "No se encontró la imagen fija de máxima resolución en la Live Photo."
+        .errorMediaStillResourceMissing: "No se encontró la imagen fija de máxima resolución en la Live Photo.",
+        .recoveryBadgePermanentlyRemoved: "Eliminado definitivamente",
+        .errorMediaNoSavings: "Este video ya es compacto, así que el original no se ha modificado.",
+        .scanStageAnalyzedNewest: "Analizados los {0} elementos más recientes de {1} localmente · Nada subido",
+        .toastFilesQuarantineFailed: "No se pudieron mover estos archivos, así que no se cambió nada.",
+        .toastRestoreFailed: "No se pudieron restaurar estos archivos. Vuelve a abrir su carpeta en la pestaña Archivos e inténtalo de nuevo.",
+        .toastOriginalsKept: "Copias más pequeñas guardadas. Se conservaron los originales, así que aún no se liberó espacio.",
+        .confirmPurgeSpamTitle: "¿Eliminar {0} eventos del calendario?",
+        .confirmPurgeSpamBody: "También se eliminan todas las repeticiones futuras. Esta app no puede restaurar eventos del calendario.",
+        .confirmMergeContactsTitle: "¿Fusionar {0} grupos de contactos?",
+        .confirmMergeContactsBody: "Primero se guarda una copia .vcf. Las apps no pueden leer las notas de los contactos, así que se perderán las notas de los duplicados fusionados.",
+        .confirmRemoveShellsTitle: "¿Eliminar {0} contactos vacíos?",
+        .confirmRemoveShellsBody: "Estas fichas no tienen teléfono, correo, dirección ni foto. Primero se guarda una copia .vcf.",
+        .confirmRestoreContactsTitle: "¿Restaurar los contactos que faltan?",
+        .confirmRestoreContactsBody: "Añade los contactos de esta copia que ya no están en tu agenda. Los contactos existentes no cambian.",
+        .emptyQuarantineButton: "Vaciar cuarentena ({0})",
+        .confirmEmptyQuarantineTitle: "¿Eliminar definitivamente los archivos en cuarentena?",
+        .confirmEmptyQuarantineBody: "Esto libera {0}. Después no se podrán restaurar los archivos.",
+        .toastQuarantineEmptied: "Se liberaron {0} de la cuarentena"
     ]
 
     // MARK: - 3. German (de)
@@ -2089,7 +2143,25 @@ public final class AppLocalizer: ObservableObject {
         .errorMediaAVAssetUnavailable: "Lokaler Videostream ist offline nicht verfügbar.",
         .errorMediaExportSessionUnavailable: "Hardware-HEVC-Encoder konnte für diesen Clip nicht gestartet werden.",
         .errorMediaExportFailed: "Videokomprimierung fehlgeschlagen: {0}",
-        .errorMediaStillResourceMissing: "Vollauflösendes Standbild im Live Photo nicht gefunden."
+        .errorMediaStillResourceMissing: "Vollauflösendes Standbild im Live Photo nicht gefunden.",
+        .recoveryBadgePermanentlyRemoved: "Endgültig gelöscht",
+        .errorMediaNoSavings: "Dieses Video ist bereits kompakt, das Original wurde nicht verändert.",
+        .scanStageAnalyzedNewest: "Die neuesten {0} von {1} Elementen lokal analysiert · Nichts hochgeladen",
+        .toastFilesQuarantineFailed: "Diese Dateien konnten nicht verschoben werden. Es wurde nichts geändert.",
+        .toastRestoreFailed: "Diese Dateien konnten nicht wiederhergestellt werden. Öffne ihren Ordner im Tab „Dateien“ erneut und versuche es noch einmal.",
+        .toastOriginalsKept: "Kleinere Kopien gesichert. Die Originale bleiben erhalten, daher wurde noch kein Speicher frei.",
+        .confirmPurgeSpamTitle: "{0} Kalendertermine löschen?",
+        .confirmPurgeSpamBody: "Auch alle künftigen Wiederholungen werden gelöscht. Kalendertermine lassen sich in dieser App nicht wiederherstellen.",
+        .confirmMergeContactsTitle: "{0} Kontaktgruppen zusammenführen?",
+        .confirmMergeContactsBody: "Zuerst wird eine .vcf-Sicherung angelegt. Apps können Kontaktnotizen nicht lesen, daher gehen die Notizen der zusammengeführten Duplikate verloren.",
+        .confirmRemoveShellsTitle: "{0} leere Kontakte entfernen?",
+        .confirmRemoveShellsBody: "Diese Einträge haben weder Telefonnummer noch E-Mail, Adresse oder Foto. Zuerst wird eine .vcf-Sicherung angelegt.",
+        .confirmRestoreContactsTitle: "Fehlende Kontakte wiederherstellen?",
+        .confirmRestoreContactsBody: "Fügt die Kontakte aus dieser Sicherung hinzu, die nicht mehr im Adressbuch sind. Vorhandene Kontakte bleiben unverändert.",
+        .emptyQuarantineButton: "Quarantäne leeren ({0})",
+        .confirmEmptyQuarantineTitle: "Dateien in der Quarantäne endgültig löschen?",
+        .confirmEmptyQuarantineBody: "Dadurch werden {0} frei. Die Dateien lassen sich danach nicht wiederherstellen.",
+        .toastQuarantineEmptied: "{0} aus der Quarantäne freigegeben"
     ]
 
     // MARK: - 4. French (fr)
@@ -2559,7 +2631,25 @@ public final class AppLocalizer: ObservableObject {
         .errorMediaAVAssetUnavailable: "Le flux vidéo local est indisponible hors ligne.",
         .errorMediaExportSessionUnavailable: "Impossible d’initialiser l’encodeur matériel HEVC pour cette vidéo.",
         .errorMediaExportFailed: "Échec de la compression vidéo : {0}",
-        .errorMediaStillResourceMissing: "Impossible de localiser l’image fixe pleine résolution dans la Live Photo."
+        .errorMediaStillResourceMissing: "Impossible de localiser l’image fixe pleine résolution dans la Live Photo.",
+        .recoveryBadgePermanentlyRemoved: "Supprimé définitivement",
+        .errorMediaNoSavings: "Cette vidéo est déjà compacte, l’original n’a pas été modifié.",
+        .scanStageAnalyzedNewest: "{0} éléments les plus récents sur {1} analysés localement · Aucun envoi",
+        .toastFilesQuarantineFailed: "Impossible de déplacer ces fichiers. Rien n’a été modifié.",
+        .toastRestoreFailed: "Impossible de restaurer ces fichiers. Rouvrez leur dossier dans l’onglet Fichiers, puis réessayez.",
+        .toastOriginalsKept: "Copies plus légères enregistrées. Les originaux sont conservés, aucun espace n’est donc encore libéré.",
+        .confirmPurgeSpamTitle: "Supprimer {0} événements du calendrier ?",
+        .confirmPurgeSpamBody: "Toutes les répétitions futures seront aussi supprimées. Cette app ne peut pas restaurer les événements du calendrier.",
+        .confirmMergeContactsTitle: "Fusionner {0} groupes de contacts ?",
+        .confirmMergeContactsBody: "Une sauvegarde .vcf est d’abord enregistrée. Les apps ne peuvent pas lire les notes des contacts : celles des doublons fusionnés seront perdues.",
+        .confirmRemoveShellsTitle: "Supprimer {0} contacts vides ?",
+        .confirmRemoveShellsBody: "Ces fiches n’ont ni téléphone, ni e-mail, ni adresse, ni photo. Une sauvegarde .vcf est d’abord enregistrée.",
+        .confirmRestoreContactsTitle: "Restaurer les contacts manquants ?",
+        .confirmRestoreContactsBody: "Ajoute les contacts de cette sauvegarde qui ne sont plus dans votre carnet. Les contacts existants ne changent pas.",
+        .emptyQuarantineButton: "Vider la quarantaine ({0})",
+        .confirmEmptyQuarantineTitle: "Supprimer définitivement les fichiers en quarantaine ?",
+        .confirmEmptyQuarantineBody: "Cela libère {0}. Les fichiers ne pourront plus être restaurés.",
+        .toastQuarantineEmptied: "{0} libérés de la quarantaine"
     ]
 
     // MARK: - 5. Japanese (ja)
@@ -3029,7 +3119,25 @@ public final class AppLocalizer: ObservableObject {
         .errorMediaAVAssetUnavailable: "オフラインで利用可能なローカル動画ストリームがありません。",
         .errorMediaExportSessionUnavailable: "この動画用のハードウェアHEVCエンコーダを初期化できませんでした。",
         .errorMediaExportFailed: "動画の圧縮に失敗しました: {0}",
-        .errorMediaStillResourceMissing: "Live Photo内のフル解像度静止画リソースが見つかりませんでした。"
+        .errorMediaStillResourceMissing: "Live Photo内のフル解像度静止画リソースが見つかりませんでした。",
+        .recoveryBadgePermanentlyRemoved: "完全に削除済み",
+        .errorMediaNoSavings: "この動画はすでに十分小さいため、元の動画はそのまま残しました。",
+        .scanStageAnalyzedNewest: "最新 {0} 件（全 {1} 件）をデバイス内で解析完了 · 外部送信ゼロ",
+        .toastFilesQuarantineFailed: "ファイルを移動できなかったため、何も変更していません。",
+        .toastRestoreFailed: "ファイルを復元できませんでした。「ファイル」タブで元のフォルダをもう一度開いてから、やり直してください。",
+        .toastOriginalsKept: "小さいコピーを保存しました。元のファイルは残っているため、空き容量はまだ増えていません。",
+        .confirmPurgeSpamTitle: "カレンダーの予定 {0} 件を削除しますか？",
+        .confirmPurgeSpamBody: "今後の繰り返しもすべて削除されます。カレンダーの予定はこのアプリでは復元できません。",
+        .confirmMergeContactsTitle: "連絡先 {0} グループを統合しますか？",
+        .confirmMergeContactsBody: "先に .vcf バックアップを保存します。アプリは連絡先のメモを読み取れないため、統合される重複分のメモは失われます。",
+        .confirmRemoveShellsTitle: "空の連絡先 {0} 件を削除しますか？",
+        .confirmRemoveShellsBody: "電話番号、メール、住所、写真のいずれもない連絡先です。先に .vcf バックアップを保存します。",
+        .confirmRestoreContactsTitle: "足りない連絡先を復元しますか？",
+        .confirmRestoreContactsBody: "このバックアップのうち、今の連絡先にないものだけを追加します。既存の連絡先は変わりません。",
+        .emptyQuarantineButton: "隔離庫を空にする（{0}）",
+        .confirmEmptyQuarantineTitle: "隔離中のファイルを完全に削除しますか？",
+        .confirmEmptyQuarantineBody: "{0} の空き容量が増えます。削除後は復元できません。",
+        .toastQuarantineEmptied: "隔離庫から {0} を解放しました"
     ]
 
     // MARK: - 6. Simplified Chinese (zh-Hans)
@@ -3499,6 +3607,24 @@ public final class AppLocalizer: ObservableObject {
         .errorMediaAVAssetUnavailable: "无法离线读取该本地视频流。",
         .errorMediaExportSessionUnavailable: "无法为此视频初始化硬件 HEVC 编码器。",
         .errorMediaExportFailed: "视频压缩失败：{0}",
-        .errorMediaStillResourceMissing: "在实况照片中未找到全分辨率静态图像资源。"
+        .errorMediaStillResourceMissing: "在实况照片中未找到全分辨率静态图像资源。",
+        .recoveryBadgePermanentlyRemoved: "已永久删除",
+        .errorMediaNoSavings: "此视频已经足够小，原视频保持不变。",
+        .scanStageAnalyzedNewest: "已在本地分析最新的 {0} 项（共 {1} 项）· 零数据上传",
+        .toastFilesQuarantineFailed: "无法移动这些文件，未做任何更改。",
+        .toastRestoreFailed: "无法恢复这些文件。请在“文件”标签页中重新打开其所在文件夹，然后重试。",
+        .toastOriginalsKept: "已保存较小的副本。原件仍保留，因此尚未释放空间。",
+        .confirmPurgeSpamTitle: "删除 {0} 个日历日程？",
+        .confirmPurgeSpamBody: "今后的所有重复日程也会一并删除。本应用无法恢复日历日程。",
+        .confirmMergeContactsTitle: "合并 {0} 组联系人？",
+        .confirmMergeContactsBody: "会先保存 .vcf 备份。应用无法读取联系人备注，因此被合并的重复联系人的备注将会丢失。",
+        .confirmRemoveShellsTitle: "移除 {0} 个空白联系人？",
+        .confirmRemoveShellsBody: "这些名片没有电话、邮箱、地址或照片。会先保存 .vcf 备份。",
+        .confirmRestoreContactsTitle: "恢复缺少的联系人？",
+        .confirmRestoreContactsBody: "仅添加此备份中已不在通讯录里的联系人，现有联系人保持不变。",
+        .emptyQuarantineButton: "清空隔离区（{0}）",
+        .confirmEmptyQuarantineTitle: "永久删除隔离区中的文件？",
+        .confirmEmptyQuarantineBody: "这将释放 {0}。删除后无法恢复这些文件。",
+        .toastQuarantineEmptied: "已从隔离区释放 {0}"
     ]
 }

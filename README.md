@@ -28,7 +28,7 @@
 
 - **100% on-device** — Zero telemetry, cloud uploads, or network calls. Your photos and contacts never leave your iPhone.
 - **Honest about iOS** — No fake "RAM boosters" or "battery calibrators". Uses official Apple Photos, Files, Calendar, and Contacts APIs.
-- **Recoverable by default** — Deleted photos go to iOS *Recently Deleted* (30-day recovery), cleaned Downloads go to a 1-tap Quarantine, and Contacts always save a `.vcf` backup before merging.
+- **Recoverable by default** — Deleted photos go to iOS *Recently Deleted* (30-day recovery), cleaned Downloads go to a 1-tap Quarantine, and Contacts always save a `.vcf` backup before merging (iOS does not let apps read contact notes, so those are not in it).
 - **6 languages** — Switch live between English, Spanish, German, French, Japanese, and Simplified Chinese.
 
 <table>
@@ -55,11 +55,11 @@
 ## What It Does
 
 - **Smart Declutter & Fast Swipe Deck** — Scans your photo library locally with plain-English safety reasons, plus a swipe-card deck filtered by month, recent photos, similar shots, or screenshots with 1-tap undo.
-- **Similar & Burst Photos** — Groups near-identical shots and automatically keeps your sharpest photo locked as **Best Shot** so you only review the extras.
+- **Similar & Burst Photos** — Groups near-identical shots and automatically keeps your sharpest photo locked as **Best Shot** so you only review the extras. Each scan covers your newest 1,800 photos and videos.
 - **Video, Photo & Live Photo Squeezer** — Compresses large videos into smaller HEVC files on-device, shrinks oversized PNG/JPEG images without resizing dimensions, and converts Live Photos to full-resolution stills while keeping dates and GPS metadata.
 - **On My iPhone Files** — Finds exact duplicate downloads and large stale files inside folders you choose, with 1-tap restore from Quarantine.
 - **Privacy Shield** — Spots spam Calendar subscriptions and phishing invites, merges duplicate Contacts after creating a `.vcf` backup, strips GPS/EXIF metadata from photos and PDFs before sharing, and cleans tracking links from your clipboard.
-- **"System Data" Explainer & Cleanup History** — Breaks down iPhone's grey "System Data" bar in plain English, flags runaway iOS cache bugs, tracks what grew since your last scan, and exports cleanup logs.
+- **"System Data" Explainer & Cleanup History** — Breaks down iPhone's grey "System Data" bar in plain English, shows how much purgeable space iOS reports, tracks what grew since your last scan, and exports cleanup logs.
 - **Reminders & Apple Shortcuts** — Optional weekly or monthly reminder notifications, low-storage alerts, and Shortcuts support for the Action Button or Back Tap (never deletes anything unattended).
 
 ## Install

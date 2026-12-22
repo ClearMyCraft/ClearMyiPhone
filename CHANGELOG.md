@@ -5,6 +5,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Sem
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-22
+
 ### Fixed
 - **Squeezing a file with "Move originals" turned off deleted the original for good.** The original now stays exactly as it was, and the smaller copy is saved next to it.
 - **Photos stored only in iCloud could be grouped as duplicates and preselected** because their thumbnails could not be read. They are now left out of duplicate groups, and so are featureless photos (clear skies, blank pages) taken on different days.
@@ -13,6 +15,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Sem
 - **Merging contacts** no longer joins different people who share a phone number, and it keeps labels, addresses, birthdays, web pages, photos and short numbers. Restoring a backup adds only the contacts that are missing instead of a second copy of everyone.
 - Removing empty contacts no longer touches cards that hold a phone number, address, birthday or photo.
 - Moving and restoring files in folders outside the app now opens the folder first, and says so when it does not work.
+- Compressed photos and videos stay in the albums of the original and keep its favorite and hidden state. They are not added to shared albums again.
 - Compressing a video that would come out larger now stops and keeps the original.
 - Everyday calendar events that mention a word like "virus" are no longer flagged as spam.
 - Low free space alone is no longer reported as a "System Data bug". Only space that iOS lets the app measure is shown.
